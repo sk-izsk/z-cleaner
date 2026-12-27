@@ -11,6 +11,7 @@ import com.zsk.zcleaner.scan.Clutter
 import com.zsk.zcleaner.scan.DupePhoto
 import com.zsk.zcleaner.scan.DupeSet
 import com.zsk.zcleaner.scan.Duplicates
+import com.zsk.zcleaner.scan.FileEntry
 import com.zsk.zcleaner.scan.Group
 import com.zsk.zcleaner.scan.Index
 import com.zsk.zcleaner.scan.Kind
@@ -76,9 +77,12 @@ class Far(private val shell: Shell, private val root: String = "/storage/emulate
         return FarApps(list, removed, all + names(3))
     }
 
+    /** Every file in shared storage, except its bin. */
+    suspend fun files(): List<FileEntry> = Index.parseStat(script(FILES, root, bin, timeout = 600).text, root)
+
     suspend fun scan(apps: FarApps, rules: List<CacheRule>, clutter: Clutter, now: Long, onStep: (String) -> Unit = {}): List<Group> {
         onStep("Reading files")
-        val files = Index.parseStat(script(FILES, root, bin, timeout = 600).text, root)
+        val files = files()
         val dirs = script(DIRS, root, bin, timeout = 300).text.lines().filter { it.startsWith("$root/") }
         val index = Index(listOf(root), files, dirs)
         onStep("Sorting ${files.size} files")

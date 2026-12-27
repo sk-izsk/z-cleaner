@@ -16,6 +16,7 @@ It was called z-cleaner until version 2.0. Updates install over the old app.
 
 - **Scan and clean** app caches, folders left by removed apps, install files, logs and empty folders
 - **Chats**: photos, videos, voice notes and documents from WhatsApp, WhatsApp Business, Telegram, Messenger, Viber and WeChat, plus what Instagram, Snapchat, Signal, Discord and Slack saved to the phone. Filter by app, type, age and size
+- **Images, videos, audio and documents**: every file of one type in one list, newest or largest first. Hold one to open it
 - **Duplicates**: exact, close and similar photos across the gallery and chat folders
 - **Memory**: see what is idle and close it (ADB or root)
 - **Apps**: size, last used, uninstall, freeze, and a list of the ones you stopped opening
@@ -36,6 +37,7 @@ Turn on Wireless debugging on a phone, or USB and Network debugging on a TV, and
 
 - scan and clean it with the same rules, with a bin on that device
 - force stop, freeze or uninstall apps, preinstalled ones too, and bring them back. What the device needs to run is locked
+- see all its images, videos, audio or documents, open them, copy them here or move them to its bin
 - look through its folders and copy files both ways
 - install APK files and bundles (`apks`, `xapk`, `apkm`)
 - take a screenshot, restart it or turn it off

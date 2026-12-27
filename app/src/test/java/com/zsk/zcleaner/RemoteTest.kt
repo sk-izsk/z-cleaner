@@ -18,6 +18,8 @@ import com.zsk.zcleaner.scan.FileEntry
 import com.zsk.zcleaner.scan.Group
 import com.zsk.zcleaner.scan.Kind
 import com.zsk.zcleaner.scan.Node
+import com.zsk.zcleaner.scan.Type
+import com.zsk.zcleaner.scan.byType
 import java.io.File
 import java.io.IOException
 import java.nio.file.Files
@@ -169,6 +171,14 @@ class RemoteTest {
             assertEquals("step $step", listOf(a, b, c).map { it.toList() }, out.map { it.toList() })
             assertTrue(units.end().isEmpty())
         }
+    }
+
+    @Test fun filesAreSortedByTypeWithoutWhatAppsKeep() {
+        val paths = listOf("DCIM/it's 1.JPG", "Movies/b.mp4", "Music/c.mp3", "Download/d.pdf", "Pictures/new.png", "Android/data/com.a/e.jpg", "DCIM/.thumbnails/f.jpg", "Pictures/.nomedia")
+        val types = byType(paths.mapIndexed { i, p -> FileEntry("$root/$p", 1, i.toLong()) })
+        assertEquals(listOf("new.png", "it's 1.JPG"), types[Type.PHOTO]!!.map { it.name })
+        assertEquals(listOf("b.mp4", "c.mp3", "d.pdf"), listOf(Type.VIDEO, Type.AUDIO, Type.DOCUMENT).map { types[it]!!.single().name })
+        assertEquals(null, types[Type.OTHER])
     }
 
     @Test fun onlyOwnNetworks() {

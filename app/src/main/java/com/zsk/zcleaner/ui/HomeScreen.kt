@@ -224,7 +224,7 @@ private fun CleanScreen(graph: Graph, nav: Nav, settings: Settings, phase: Phase
             full -> maxHeight
             wide -> bodyHeight
             phase == Phase.Found -> 200.dp
-            else -> (bodyHeight - 372.dp).coerceIn(190.dp, 340.dp)
+            else -> (bodyHeight - 472.dp).coerceIn(190.dp, 340.dp)
         }
         val cardWidth = if (full) maxWidth else if (wide) maxWidth / 2 - 24.dp else maxWidth - 32.dp
         val move = MaterialTheme.motionScheme.slowSpatialSpec<Dp>()
@@ -346,6 +346,7 @@ private fun HomeTools(graph: Graph, nav: Nav, scan: Scan?, visits: Int, modifier
                 }
             }
         }
+        TypeTiles(remember(scan) { scan?.types }) { if (hasFiles) nav.go(Screen.Files(it)) else allow() }
         when {
             !hasFiles -> InfoRow("Why file access", "z-helm sends nothing to the internet. What it reads stays on your phone.", Icons.lock)
             !hasUsage -> InfoRow("See app sizes", "Allow usage access to measure caches", Icons.apps, onClick = { askUsage(context) }) { Icon(Icons.next, null, Modifier.size(20.dp)) }

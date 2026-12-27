@@ -70,6 +70,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
+import com.zsk.zcleaner.remote.Spot
 import com.zsk.zcleaner.scan.FileEntry
 import com.zsk.zcleaner.scan.Kind
 import com.zsk.zcleaner.scan.Type
@@ -313,24 +314,27 @@ private val thumbs = object : LruCache<String, Bitmap>(24_000_000) {
     override fun sizeOf(key: String, value: Bitmap) = value.byteCount
 }
 
+fun smallPicture(entry: FileEntry, px: Int): Bitmap? = try {
+    val photo = Type.of(entry) == Type.PHOTO
+    when {
+        Build.VERSION.SDK_INT >= 29 && photo -> ThumbnailUtils.createImageThumbnail(File(entry.path), Size(px, px), null)
+        Build.VERSION.SDK_INT >= 29 -> ThumbnailUtils.createVideoThumbnail(File(entry.path), Size(px, px), null)
+        photo -> BitmapFactory.decodeFile(entry.path, BitmapFactory.Options().apply { inSampleSize = 8 })
+        else -> @Suppress("DEPRECATION") ThumbnailUtils.createVideoThumbnail(entry.path, MediaStore.Images.Thumbnails.MINI_KIND)
+    }
+} catch (_: java.io.IOException) {
+    null
+}
+
+/** [from]: the device the file is on, when it is not this phone. */
 @Composable
-fun Thumb(entry: FileEntry, modifier: Modifier = Modifier, px: Int = 256, fit: ContentScale = ContentScale.Crop) {
+fun Thumb(entry: FileEntry, modifier: Modifier = Modifier, px: Int = 256, fit: ContentScale = ContentScale.Crop, from: Spot? = null) {
     val type = Type.of(entry)
-    val key = "${entry.path}:${entry.time}:$px"
+    val key = "${from?.device?.id}:${entry.path}:${entry.time}:$px"
     val picture by produceState(thumbs.get(key), key) {
         value = thumbs.get(key) // the old picture would stay when the file changes
-        if (value == null && (type == Type.PHOTO || type == Type.VIDEO)) value = withContext(Dispatchers.IO) {
-            try {
-                when {
-                    Build.VERSION.SDK_INT >= 29 && type == Type.PHOTO -> ThumbnailUtils.createImageThumbnail(File(entry.path), Size(px, px), null)
-                    Build.VERSION.SDK_INT >= 29 -> ThumbnailUtils.createVideoThumbnail(File(entry.path), Size(px, px), null)
-                    type == Type.PHOTO -> BitmapFactory.decodeFile(entry.path, BitmapFactory.Options().apply { inSampleSize = 8 })
-                    else -> @Suppress("DEPRECATION") ThumbnailUtils.createVideoThumbnail(entry.path, MediaStore.Images.Thumbnails.MINI_KIND)
-                }?.also { thumbs.put(key, it) }
-            } catch (_: java.io.IOException) {
-                null
-            }
-        }
+        if (value == null && (type == Type.PHOTO || type == Type.VIDEO))
+            value = (if (from != null) from.picture(entry) else withContext(Dispatchers.IO) { smallPicture(entry, px) })?.also { thumbs.put(key, it) }
     }
     Box(modifier.background(MaterialTheme.colorScheme.surfaceContainerHigh), Alignment.Center) {
         val now = picture

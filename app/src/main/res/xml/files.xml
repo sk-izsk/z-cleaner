@@ -1,1 +1,1 @@
-<paths><external-path name="shared" path="." /><root-path name="cards" path="storage/" /></paths>
+<paths><cache-path name="open" path="open/" /><external-path name="shared" path="." /><root-path name="cards" path="storage/" /></paths>

@@ -1,5 +1,12 @@
 package com.zsk.zcleaner.remote
 
+import android.graphics.Bitmap
+import com.zsk.zcleaner.scan.FileEntry
+import com.zsk.zcleaner.scan.Type
+import com.zsk.zcleaner.scan.byType
+import com.zsk.zcleaner.ui.smallPicture
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 import android.media.MediaScannerConnection
 import android.os.Environment
 import android.view.Surface
@@ -60,6 +67,8 @@ data class FarState(
     val marks: Set<String> = emptySet(),
     /** A single file that was just copied here, to open. */
     val saved: String? = null,
+    /** Its pictures, videos, audio and documents. Null until asked for, and again when they may have changed. */
+    val types: Map<Type, List<FileEntry>>? = null,
 )
 
 /** Left free on either side, since a full device misbehaves. */
@@ -170,9 +179,12 @@ class Spot(private val graph: Graph, first: Device) {
     }
 
     /** Copies what is ticked into Download/z-helm on this phone. The device keeps its own. */
-    fun copyHere() = work("Looking inside") { _ ->
+    fun copyHere() = work("Looking inside") { _ -> copy(state.value.files.filter { it.path in state.value.marks }) }
+
+    fun copyHere(files: List<FileEntry>) = work("Getting ready") { _ -> copy(files.map { Entry(it.path, it.name, false, it.size, it.time) }) }
+
+    private suspend fun copy(picked: List<Entry>) {
         val link = link!!
-        val picked = state.value.files.filter { it.path in state.value.marks }
         val base = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "z-helm/${plainName(device.name)}")
         // Links inside folders are left out, since they can lead in circles.
         val all = ArrayList<Pair<Entry, File>>()
@@ -210,6 +222,62 @@ class Spot(private val graph: Graph, first: Device) {
         }
     }
 
+    fun loadTypes() = work("Reading its files") { far -> types(far) }
+
+    private suspend fun types(far: Far) { val all = byType(far.files()); change { it.copy(types = all) } }
+
+    /** Moves files to the bin on that device. */
+    fun bin(files: List<FileEntry>) = work("Moving to its bin") { far ->
+        val picked = files.mapTo(HashSet()) { it.path }
+        val result = far.clean(listOf(Group(Kind.LARGE, files.map { it.node() })), picked, emptySet(), System.currentTimeMillis())
+        val bin = far.binSize()
+        change {
+            it.copy(
+                bin = bin, types = it.types?.mapValues { (_, all) -> all.filter { f -> f.path !in result.gone } },
+                message = "${count(result.gone.size)} moved to its bin, ${bytes(result.binned)}. " + result.notes.joinToString(" ").ifEmpty { "Put back or empty it on the page of this device" },
+            )
+        }
+    }
+
+    /** Brings a file here for a moment, only to look at it. */
+    fun open(file: FileEntry, onReady: (String) -> Unit) = work("Opening") { _ ->
+        val folder = File(graph.app.cacheDir, "open").apply { deleteRecursively(); mkdirs() }
+        if (file.size > folder.usableSpace - SPARE) throw Refused("Not enough space here for ${bytes(file.size)}.")
+        val to = File(folder, plainName(file.name))
+        try {
+            link!!.pull(file.path, to, progress("Opening", file.size))
+        } catch (e: IOException) {
+            to.delete()
+            throw if (link?.open == true) Refused("That file could not be read there.") else e
+        }
+        withContext(Dispatchers.Main) { onReady(to.path) }
+    }
+
+    private val looking = Mutex()
+
+    /**
+     * A small picture of a photo there, or null. One at a time, so that scrolling does not flood an old TV.
+     * shortcut: the whole photo travels, and videos show only their name; make small pictures on the device when that is too slow.
+     */
+    suspend fun picture(file: FileEntry): Bitmap? {
+        if (Type.of(file) != Type.PHOTO || file.size > 20_000_000) return null
+        return looking.withLock {
+            val link = link ?: return null
+            // Not cut off when its tile scrolls away: half a message would confuse the connection.
+            withContext(NonCancellable + Dispatchers.IO) {
+                val here = File.createTempFile("far", ".${file.ext}", graph.app.cacheDir)
+                try {
+                    link.pull(file.path, here) {}
+                    smallPicture(FileEntry(here.path, file.size, file.time), 256)
+                } catch (_: IOException) {
+                    null
+                } finally {
+                    here.delete()
+                }
+            }
+        }
+    }
+
     /** Copies files of this phone into the open folder there. */
     fun send(paths: Collection<String>) = work("Getting ready") { far ->
         val link = link!!
@@ -240,7 +308,7 @@ class Spot(private val graph: Graph, first: Device) {
         }
         show(folder)
         val facts = far.facts()
-        change { it.copy(facts = facts, message = "${count(files.size)} sent") }
+        change { it.copy(facts = facts, types = null, message = "${count(files.size)} sent") }
     }
 
     /** Installs apps of this phone there, one after the other. */
@@ -346,7 +414,7 @@ class Spot(private val graph: Graph, first: Device) {
         val result = far.clean(now.groups.orEmpty(), now.picked, known, System.currentTimeMillis()) { kind: Kind -> change { it.copy(busy = "Cleaning ${kind.title.lowercase()}") } }
         val facts = far.facts()
         val bin = far.binSize()
-        change { it.copy(groups = null, picked = emptySet(), result = result, facts = facts, bin = bin) }
+        change { it.copy(groups = null, types = null, picked = emptySet(), result = result, facts = facts, bin = bin) }
     }
 
     fun loadApps() = work("Asking for its apps") { apps(it) }
@@ -360,7 +428,7 @@ class Spot(private val graph: Graph, first: Device) {
     fun restore() = work("Putting files back") { far ->
         val n = far.restore()
         val bin = far.binSize()
-        change { it.copy(bin = bin, groups = null, result = null, message = "$n ${if (n == 1) "file" else "files"} put back") }
+        change { it.copy(bin = bin, groups = null, types = null, result = null, message = "$n ${if (n == 1) "file" else "files"} put back") }
     }
 
     fun emptyBin() = work("Emptying the bin") { far ->

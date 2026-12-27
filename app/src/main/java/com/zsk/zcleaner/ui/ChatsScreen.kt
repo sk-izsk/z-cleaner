@@ -52,9 +52,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.zsk.zcleaner.Graph
 import com.zsk.zcleaner.Settings
 import com.zsk.zcleaner.access.Level
+import com.zsk.zcleaner.remote.Spot
 import com.zsk.zcleaner.scan.ChatApp
 import com.zsk.zcleaner.scan.ChatFile
 import com.zsk.zcleaner.scan.ChatMedia
+import com.zsk.zcleaner.scan.FileEntry
 import com.zsk.zcleaner.scan.Kind
 import com.zsk.zcleaner.scan.Type
 import com.zsk.zcleaner.scan.isNever
@@ -172,7 +174,7 @@ fun ChatsScreen(graph: Graph, nav: Nav, settings: Settings) {
                 }
                 items(shown, key = { it.entry.path }) { file ->
                     val on = file.entry.path in picked
-                    PickThumb(file, on, Modifier.animateItem(), { preview(context, file.entry.path) }) {
+                    PickThumb(file.entry, on, file.type == Type.DOCUMENT, Modifier.animateItem(), { preview(context, file.entry.path) }) {
                         picked = if (on) picked - file.entry.path else picked + file.entry.path
                     }
                 }
@@ -204,18 +206,18 @@ private fun TypeBar(files: List<ChatFile>, picked: Type?, onPick: (Type) -> Unit
 }
 
 @Composable
-fun PickThumb(file: ChatFile, on: Boolean, modifier: Modifier, onPreview: () -> Unit, onClick: () -> Unit) {
+fun PickThumb(file: FileEntry, on: Boolean, named: Boolean, modifier: Modifier, onPreview: () -> Unit, from: Spot? = null, onClick: () -> Unit) {
     val c = MaterialTheme.colorScheme
     val scale by animateFloatAsState(if (on) .88f else 1f, MaterialTheme.motionScheme.fastSpatialSpec(), label = "thumb")
     Box(
         modifier.aspectRatio(1f).clip(RoundedCornerShape(20.dp)).background(if (on) c.primary else c.surfaceContainer)
             .combinedClickable(onLongClick = onPreview, onLongClickLabel = "Preview", onClick = onClick)
-            .semantics { selected = on; contentDescription = "${file.entry.name}, ${bytes(file.entry.size)}" },
+            .semantics { selected = on; contentDescription = "${file.name}, ${bytes(file.size)}" },
     ) {
         Box(Modifier.fillMaxSize().scale(scale).clip(RoundedCornerShape(16.dp))) {
-            Thumb(file.entry, Modifier.fillMaxSize())
+            Thumb(file, Modifier.fillMaxSize(), from = from)
             Text(
-                if (file.type == Type.DOCUMENT) file.entry.name else bytes(file.entry.size),
+                if (named) file.name else bytes(file.size),
                 Modifier.align(Alignment.BottomStart).padding(6.dp).background(c.background.copy(alpha = .8f), RoundedCornerShape(8.dp)).padding(6.dp, 2.dp).heightIn(max = 32.dp),
                 color = c.onBackground, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.MiddleEllipsis,
             )

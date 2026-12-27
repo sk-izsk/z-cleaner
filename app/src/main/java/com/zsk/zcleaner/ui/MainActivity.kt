@@ -20,6 +20,7 @@ import androidx.navigation3.ui.NavDisplay
 import com.zsk.zcleaner.BuildConfig
 import com.zsk.zcleaner.graph
 import com.zsk.zcleaner.scan.Kind
+import com.zsk.zcleaner.scan.Type
 import com.zsk.zcleaner.widget.refreshWidgets
 import java.io.File
 import kotlinx.coroutines.launch
@@ -29,6 +30,7 @@ sealed interface Screen {
     data class Choose(val kind: Kind) : Screen
     data object Caches : Screen
     data object Chats : Screen
+    data class Files(val type: Type) : Screen
     data object Duplicates : Screen
     data object Memory : Screen
     data object Access : Screen
@@ -107,6 +109,7 @@ class MainActivity : ComponentActivity() {
                     entry<Screen.Home> { HomeScreen(graph, nav, s, visits.intValue) }
                     entry<Screen.Choose> { to -> NeedsFiles(graph, nav, "Clean", visits.intValue) { ChooseScreen(graph, nav, to.kind) } }
                     entry<Screen.Caches> { NeedsFiles(graph, nav, "App caches", visits.intValue) { CachesScreen(graph, nav, visits.intValue) } }
+                    entry<Screen.Files> { to -> NeedsFiles(graph, nav, to.type.label, visits.intValue) { TypeScreen(graph, nav, s, to.type) } }
                     entry<Screen.Chats> { NeedsFiles(graph, nav, "Chat media", visits.intValue) { ChatsScreen(graph, nav, s) } }
                     entry<Screen.Duplicates> { NeedsFiles(graph, nav, "Duplicates", visits.intValue) { DuplicatesScreen(graph, nav, s) } }
                     entry<Screen.Memory> { MemoryScreen(graph, nav) }

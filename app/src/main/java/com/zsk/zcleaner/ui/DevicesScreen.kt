@@ -62,6 +62,7 @@ import com.zsk.zcleaner.remote.isApp
 import com.zsk.zcleaner.scan.FileEntry
 import com.zsk.zcleaner.scan.Kind
 import com.zsk.zcleaner.scan.Node
+import com.zsk.zcleaner.scan.Type
 import com.zsk.zcleaner.scan.binned
 import kotlinx.coroutines.launch
 
@@ -136,7 +137,7 @@ fun DevicesScreen(graph: Graph, nav: Nav, settings: Settings) {
     }
 }
 
-private enum class View { MAIN, FOUND, APPS, FILES, INSTALL, REMOTE }
+private enum class View { MAIN, FOUND, APPS, FILES, TYPE, INSTALL, REMOTE }
 
 @Composable
 fun FarScreen(graph: Graph, nav: Nav, id: String, visits: Int) {
@@ -144,6 +145,7 @@ fun FarScreen(graph: Graph, nav: Nav, id: String, visits: Int) {
     val spot = remember(id) { graph.remote.spot(id) } ?: return LaunchedEffect(Unit) { nav.back() }
     val s by spot.state.collectAsStateWithLifecycle()
     var view by rememberSaveable { mutableStateOf(View.MAIN) }
+    var type by rememberSaveable { mutableStateOf(Type.PHOTO) }
     BackHandler(view != View.MAIN) { view = View.MAIN }
     val groups = s.groups
     val apps = s.apps
@@ -151,9 +153,10 @@ fun FarScreen(graph: Graph, nav: Nav, id: String, visits: Int) {
         view == View.REMOTE && s.on -> RemoteControl(spot, s) { view = View.MAIN }
         view == View.INSTALL && s.on -> PickHere(graph, visits, "Install on ${s.name}", "Install", { isApp(it.name) }, { view = View.MAIN }) { view = View.MAIN; spot.install(it) }
         view == View.FILES && s.on && s.path != null -> FarFolders(graph, visits, spot, s) { view = View.MAIN }
+        view == View.TYPE && s.on -> FarTypes(spot, s, type) { view = View.MAIN }
         view == View.FOUND && s.on && groups != null -> FarFiles(spot, s) { view = View.MAIN }
         view == View.APPS && s.on && apps != null -> FarAppList(spot, s) { view = View.MAIN }
-        else -> FarMain(graph, nav, spot, s) { view = it }
+        else -> FarMain(graph, nav, spot, s, { type = it; view = View.TYPE }) { view = it }
     }
 }
 
@@ -177,7 +180,7 @@ fun Doing(s: FarState, onStop: (() -> Unit)? = null) {
 }
 
 @Composable
-private fun FarMain(graph: Graph, nav: Nav, spot: Spot, s: FarState, show: (View) -> Unit) {
+private fun FarMain(graph: Graph, nav: Nav, spot: Spot, s: FarState, showType: (Type) -> Unit, show: (View) -> Unit) {
     val c = MaterialTheme.colorScheme
     var emptying by rememberSaveable { mutableStateOf(false) }
     var naming by rememberSaveable { mutableStateOf(false) }
@@ -207,6 +210,7 @@ private fun FarMain(graph: Graph, nav: Nav, spot: Spot, s: FarState, show: (View
                 val title = if (r.freed == 0L && r.binned > 0) "${bytes(r.binned)} in its bin" else "${bytes(r.freed)} back" + if (r.binned > 0) ", ${bytes(r.binned)} in its bin" else ""
                 InfoRow(title, r.notes.joinToString(" ").ifEmpty { null }, Icons.check)
             }
+            if (s.on) TypeTiles(s.types, free, showType)
             if (s.on) Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 if (s.facts?.tv == true) InfoRow("Remote control", "Arrows, volume, playing and typing", Icons.tv, last = false, onClick = { show(View.REMOTE) }) { Icon(Icons.next, null, Modifier.size(18.dp)) }
                 InfoRow("Apps", "Force stop, freeze or uninstall, system apps too", Icons.apps, first = s.facts?.tv != true, last = false, onClick = { if (free) { if (s.apps == null) spot.loadApps(); show(View.APPS) } }) { Icon(Icons.next, null, Modifier.size(18.dp)) }

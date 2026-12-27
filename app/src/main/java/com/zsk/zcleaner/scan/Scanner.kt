@@ -22,6 +22,7 @@ class Scan(
 ) {
     fun group(kind: Kind) = groups.first { it.kind == kind }
     val large by lazy { large(index) }
+    val types by lazy { byType(index.files) }
     val breakdown by lazy { breakdown(index, chats) }
 }
 
