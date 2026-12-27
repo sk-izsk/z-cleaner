@@ -138,7 +138,7 @@ fun AccessScreen(graph: Graph, nav: Nav, visits: Int) {
                         Own.OFF -> "z-helm can connect to this phone by itself, over Wireless debugging. No computer and no other app needed."
                         Own.BUSY -> "Looking for this phone's Wireless debugging."
                         Own.NOT_FOUND -> "Connect to Wi-Fi and turn on Wireless debugging in Developer options, then come back. If there are no Developer options, tap Build number seven times under About phone."
-                        Own.NEEDS_CODE -> "Pair once: open Wireless debugging, Pair device with pairing code. Keep that box open, pull down your notifications and type the code into the one from z-helm."
+                        Own.NEEDS_CODE -> "Pair once: open Wireless debugging, Pair device with pairing code. Keep that box open, pull down your notifications and type the code into the one from z-helm. If the keyboard covers the field, type anyway and press send."
                         Own.ON -> if (graph.access.canWake) "ADB is connected. After a restart z-helm turns Wireless debugging on and connects by itself, once this phone is on a Wi-Fi you allowed for it."
                             else "ADB is connected. After a restart, turn Wireless debugging on again and z-helm connects by itself."
                     } else when (helper) {
