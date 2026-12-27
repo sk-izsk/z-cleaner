@@ -2,6 +2,7 @@ package com.zsk.zcleaner
 
 import com.zsk.zcleaner.access.Out
 import com.zsk.zcleaner.remote.Device
+import com.zsk.zcleaner.remote.Found
 import com.zsk.zcleaner.remote.Far
 import com.zsk.zcleaner.remote.FarApp
 import com.zsk.zcleaner.access.AppInfo
@@ -179,6 +180,17 @@ class RemoteTest {
         assertEquals(listOf("new.png", "it's 1.JPG"), types[Type.PHOTO]!!.map { it.name })
         assertEquals(listOf("b.mp4", "c.mp3", "d.pdf"), listOf(Type.VIDEO, Type.AUDIO, Type.DOCUMENT).map { types[it]!!.single().name })
         assertEquals(null, types[Type.OTHER])
+    }
+
+    @Test fun aTypedPhoneIsFoundAgainAfterItsPortChanged() {
+        val typed = Device("192.168.2.9", 46781, null, "Mine")
+        val tv = Device("192.168.2.8", 5555, null, "TV").write()
+        val saved = setOf(typed.write(), tv)
+        val known = Device("192.168.2.9", 40000, "adb-x", "Mine").write()
+        assertEquals(setOf(tv, known), Device.named(saved, Found("192.168.2.9", 40000, "adb-x")))
+        assertEquals(setOf(tv, known), Device.named(saved + known, Found("192.168.2.9", 41000, "adb-x")))
+        assertEquals(saved, Device.named(saved, Found("192.168.2.8", 41000, "adb-y")))
+        assertEquals(saved, Device.named(saved, Found("192.168.2.9", 5555, null)))
     }
 
     @Test fun onlyOwnNetworks() {

@@ -33,7 +33,7 @@ Open any list as deep as single files and choose what goes. "Never clean" on an 
 
 ## Other devices
 
-Turn on Wireless debugging on a phone, or USB and Network debugging on a TV, and it shows up in Settings, Other devices. Then you can:
+Turn on Wireless debugging on a phone, or USB and Network debugging on a TV, and it shows up in the Devices tab. Then you can:
 
 - scan and clean it with the same rules, with a bin on that device
 - force stop, freeze or uninstall apps, preinstalled ones too, and bring them back. What the device needs to run is locked

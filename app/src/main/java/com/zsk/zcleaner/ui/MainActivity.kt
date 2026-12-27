@@ -40,7 +40,6 @@ sealed interface Screen {
     data object History : Screen
     data object Rules : Screen
     data object Folders : Screen
-    data object Devices : Screen
     data class Far(val id: String) : Screen
     data object Swipe : Screen
     data object Unused : Screen
@@ -49,7 +48,7 @@ sealed interface Screen {
 
 class Nav : ViewModel() {
     val stack = mutableStateListOf<Screen>(Screen.Home)
-    /** 0 Clean, 1 Apps, 2 Storage. */
+    /** 0 Clean, 1 Apps, 2 Storage, 3 Devices. */
     val tab = mutableIntStateOf(0)
 
     fun go(screen: Screen) { if (stack.lastOrNull() != screen) stack += screen }
@@ -61,7 +60,7 @@ class Nav : ViewModel() {
 
     fun open(name: String?) {
         if (name == null || name == "null") return
-        home(if (name == "storage") 2 else 0)
+        home(when (name) { "storage" -> 2; "devices" -> 3; else -> 0 })
         when (name) {
             "chats" -> go(Screen.Chats)
             "duplicates" -> go(Screen.Duplicates)
@@ -71,7 +70,6 @@ class Nav : ViewModel() {
             "history" -> go(Screen.History)
             "rules" -> go(Screen.Rules)
             "folders" -> go(Screen.Folders)
-            "devices" -> go(Screen.Devices)
             "access" -> go(Screen.Access)
             "swipe" -> go(Screen.Swipe)
             "unused" -> go(Screen.Unused)
@@ -120,7 +118,6 @@ class MainActivity : ComponentActivity() {
                     entry<Screen.History> { HistoryScreen(graph, nav) }
                     entry<Screen.Rules> { NeedsFiles(graph, nav, "Chat rules", visits.intValue) { RulesScreen(graph, nav, s) } }
                     entry<Screen.Folders> { NeedsFiles(graph, nav, "Watched folders", visits.intValue) { FoldersScreen(graph, nav, s) } }
-                    entry<Screen.Devices> { DevicesScreen(graph, nav, s) }
                     entry<Screen.Far> { to -> FarScreen(graph, nav, to.id, visits.intValue) }
                     entry<Screen.Swipe> { NeedsFiles(graph, nav, "Swipe to clean", visits.intValue) { SwipeScreen(graph, nav, s) } }
                     entry<Screen.Unused> { UnusedScreen(graph, nav, visits.intValue) }

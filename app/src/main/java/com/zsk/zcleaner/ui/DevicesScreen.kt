@@ -75,11 +75,16 @@ fun DevicesScreen(graph: Graph, nav: Nav, settings: Settings) {
     val c = MaterialTheme.colorScheme
     var allowed by remember { mutableStateOf(Build.VERSION.SDK_INT < 37 || context.checkSelfPermission(NEAR) == PackageManager.PERMISSION_GRANTED) }
     val ask = rememberLauncherForActivityResult(RequestPermission()) { allowed = it }
-    if (!allowed) return Page("Other devices", nav::back) {
+    if (!allowed) return Page("Devices", null) {
         Blank("Your other phones and TVs", "z-helm needs to see devices on your Wi-Fi. It connects only to the ones you choose, and never to the internet.", "Allow") { ask.launch(NEAR) }
     }
     val found = remember { mutableStateMapOf<String, Found>() }
-    LaunchedEffect(Unit) { graph.remote.finder.look().collect { found[it.host] = found[it.host]?.takeIf { old -> old.service != null } ?: it } }
+    LaunchedEffect(Unit) {
+        graph.remote.finder.look().collect {
+            found[it.host] = found[it.host]?.takeIf { old -> old.service != null } ?: it
+            graph.remote.named(it)
+        }
+    }
     val names = remember { mutableStateMapOf<String, String>() }
     LaunchedEffect(Unit) { graph.remote.finder.names().collect { (host, name) -> names[host] = name } }
     var typing by rememberSaveable { mutableStateOf(false) }
@@ -89,7 +94,7 @@ fun DevicesScreen(graph: Graph, nav: Nav, settings: Settings) {
         graph.remote.spot(device).connect()
         nav.go(Screen.Far(device.id))
     }
-    Page("Other devices", nav::back, button = { BigButton("Type an address") { typing = true } }) { padding ->
+    Page("Devices", null, button = { BigButton("Type an address") { typing = true } }) { padding ->
         LazyColumn(contentPadding = padding, verticalArrangement = Arrangement.spacedBy(3.dp)) {
             if (saved.isNotEmpty()) item("saved") { Label("Yours") }
             itemsIndexed(saved, { _, d -> d.id }) { i, device ->
@@ -124,7 +129,7 @@ fun DevicesScreen(graph: Graph, nav: Nav, settings: Settings) {
         val port = if (':' in text) text.trim().substringAfter(':').toIntOrNull()?.takeIf { it in 1..65535 } else 5555
         AlertDialog(
             { typing = false },
-            confirmButton = { TextButton({ typing = false; open(saved.find { it.host == host }?.copy(port = port!!) ?: Device(host, port!!, null, host)) }, enabled = Link.isNear(host) && port != null) { Text("Connect") } },
+            confirmButton = { TextButton({ typing = false; open(saved.find { it.host == host }?.copy(port = port!!) ?: Device(host, port!!, found[host]?.service?.takeIf { port != 5555 }, host)) }, enabled = Link.isNear(host) && port != null) { Text("Connect") } },
             dismissButton = { TextButton({ typing = false }) { Text("Cancel") } },
             title = { Text("Address of the device") },
             text = {

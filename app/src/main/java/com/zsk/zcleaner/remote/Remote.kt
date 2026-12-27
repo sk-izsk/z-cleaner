@@ -44,6 +44,15 @@ data class Device(val host: String, val port: Int, val service: String?, val nam
             val p = text.split('|', limit = 4)
             return Device(p[0], p.getOrNull(1)?.toIntOrNull() ?: return null, p.getOrNull(2)?.ifEmpty { null }, p.getOrNull(3) ?: return null)
         }
+
+        /** A typed address stops working when wireless debugging restarts with a new port. Its announced [found] name does not. */
+        fun named(saved: Set<String>, found: Found): Set<String> {
+            val all = saved.mapNotNull(::parse)
+            val typed = all.find { it.service == null && it.port != 5555 && it.host == found.host }
+            if (found.service == null || typed == null) return saved
+            val known = all.any { it.service == found.service }
+            return saved - typed.write() + (if (known) emptySet() else setOf(typed.copy(port = found.port, service = found.service).write()))
+        }
     }
 }
 
@@ -469,6 +478,13 @@ class Remote(private val graph: Graph) {
 
     suspend fun save(device: Device) = graph.store.update { s ->
         s.copy(devices = s.devices.filterTo(HashSet()) { Device.parse(it)?.id != device.id } + device.write())
+    }
+
+    /** Only while it is not in use, because this changes its id. */
+    suspend fun named(found: Found) {
+        val now = spots[found.host]?.state?.value
+        if (found.service == null || now != null && (now.on || now.busy != null)) return
+        graph.store.update { it.copy(devices = Device.named(it.devices, found)) }
     }
 
     suspend fun forget(id: String) {
