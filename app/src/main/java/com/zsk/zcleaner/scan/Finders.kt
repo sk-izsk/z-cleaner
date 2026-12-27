@@ -13,11 +13,11 @@ fun leftovers(index: Index, clutter: Clutter, installed: Set<String>): List<Node
         }
         val files = index.under(dir).filter { file -> others.none { file.path.startsWith("$it/") } && index.apps.none { it.own && it.owns(index.rel(file.path)) } }
         if (files.isEmpty()) return
-        // A removed app's folder can still hold someone's own photos or documents.
-        val personal = files.any { Type.of(it) != Type.OTHER || it.ext == "apk" }
+        // A removed app's folder can still hold someone's own photos, documents or chat backups.
+        val personal = files.any { Type.of(it) != Type.OTHER || it.ext == "apk" || index.rel(it.path).let { rel -> !rel.startsWith("Android/", true) && isMessages(rel) } }
         found += Node(
             dir, dir.substringAfterLast('/'), children = files.map { it.node(tick = !personal) },
-            detail = if (personal) "$owner, has media, documents or install files" else owner,
+            detail = if (personal) "$owner, has media, documents, backups or install files" else owner,
         )
     }
     var last = "\u0000"
@@ -102,9 +102,9 @@ class ChatApp(val name: String, val pkgs: List<String>, private val folders: Reg
 
 private val messageFile = Regex("crypt\\d*|db|db-(?:wal|shm|journal)|sqlite")
 
-/** Message stores and their backups. They look like any other file, but losing one loses the chats. */
-fun isMessages(rel: String) = rel.lowercase().split('/').let { parts ->
-    parts.dropLast(1).any { it == "databases" || it == "backups" } || messageFile.matches(parts.last().substringAfterLast('.', ""))
+/** Message stores and their backups. Mods rename them (GBBackups), so any mention counts: losing one loses the chats. */
+fun isMessages(rel: String) = rel.lowercase().let {
+    "backup" in it || "database" in it || "msgstore" in it || messageFile.matches(it.substringAfterLast('/').substringAfterLast('.', ""))
 }
 
 /** The storage itself and Android's own folders hold too much that is not one app's. */
