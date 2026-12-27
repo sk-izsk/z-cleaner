@@ -142,6 +142,7 @@ class EngineTest {
         assertEquals(20, stuck(root, all, setOf("pkg:x"), Level.ADB, false))
         assertEquals(0, stuck(root, some, emptySet(), Level.ADB, true))
         assertEquals(0, stuck(root, some, emptySet(), Level.ROOT, false))
+        assertEquals(20, stuck(root, all, emptySet(), Level.NORMAL, false))
     }
 
     @Test fun logsLeaveDocumentsAlone() {

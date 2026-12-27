@@ -11,6 +11,7 @@ import com.zsk.zcleaner.access.Apps
 import com.zsk.zcleaner.clean.Bin
 import com.zsk.zcleaner.clean.Cleaner
 import com.zsk.zcleaner.clean.Db
+import com.zsk.zcleaner.widget.refreshWidgets
 import com.zsk.zcleaner.scan.Duplicates
 import com.zsk.zcleaner.scan.Scanner
 import java.io.File
@@ -18,6 +19,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -55,11 +57,12 @@ class Graph(val app: Application) {
     val cleaner = Cleaner(this)
     val session = Session(this)
 
-    /** Done once root, if chosen, has answered. */
-    val ready = scope.launch { if (store.settings.first().root) access.askRoot() }
+    /** Done once Shizuku or root, if there, has answered. */
+    val ready = scope.launch { if (store.settings.first().root) access.askRoot() else access.settle() }
 
     init {
         scope.launch { bin.deleteExpired() }
+        scope.launch { access.level.drop(1).collect { refreshWidgets(app) } }
     }
 
     fun roots(): List<File> {

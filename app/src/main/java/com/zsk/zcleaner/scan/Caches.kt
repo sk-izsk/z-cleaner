@@ -69,11 +69,11 @@ fun caches(
 }
 
 /**
- * Picked bytes that will stay. Over ADB, Android clears inner caches of all apps or of none,
+ * Picked bytes that will stay. Without ADB or root only auto-tap reaches inner caches. Over ADB, Android clears inner caches of all apps or of none,
  * so leaving one app out keeps them all, unless auto-tap goes app by app.
  */
 fun stuck(root: Node, picked: Set<String>, never: Set<String>, level: Level, autoTap: Boolean): Long =
-    if (level != Level.ADB || autoTap || root.state(picked) == true && never.none { it.startsWith("pkg:") }) 0
+    if (level == Level.ROOT || autoTap || level == Level.ADB && root.state(picked) == true && never.none { it.startsWith("pkg:") }) 0
     else root.leaves().filter { it.key.startsWith(PRIVATE) && it.key in picked }.sumOf { it.size }
 
 /** Reads `du -a -k -d 1` lines for private cache folders. */

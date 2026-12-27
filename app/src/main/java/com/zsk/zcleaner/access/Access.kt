@@ -17,6 +17,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -56,19 +57,25 @@ class Access(private val context: Context) {
     fun refresh() {
         _helper.value = when {
             Shizuku.pingBinder() ->
-                if (allowed()) Helper.READY
-                else Helper.NOT_ALLOWED
+                when (allowed()) {
+                    true -> Helper.READY
+                    false -> Helper.NOT_ALLOWED
+                    null -> Helper.STOPPED
+                }
             context.packageManager.getLaunchIntentForPackage(SHIZUKU) != null -> Helper.STOPPED
             else -> Helper.MISSING
         }
         if (_level.value != Level.ROOT) _level.value = if (_helper.value == Helper.READY) Level.ADB else Level.NORMAL
     }
 
-    /** Shizuku's binder arrives a moment before it answers; the listener asks again once it does. */
+    /** A widget can start the app from nothing, and Shizuku needs a moment to say hello. */
+    suspend fun settle() { withTimeoutOrNull(1_500) { helper.first { it != Helper.STOPPED } } }
+
+    /** Null while Shizuku's binder is here but not answering yet; the listener asks again once it does. */
     private fun allowed() = try {
         !Shizuku.isPreV11() && Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED
     } catch (_: RuntimeException) {
-        false
+        null
     }
 
     fun askShizuku() {

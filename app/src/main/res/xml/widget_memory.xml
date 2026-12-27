@@ -3,6 +3,7 @@
     android:minWidth="110dp" android:minHeight="110dp"
     android:minResizeWidth="110dp" android:minResizeHeight="40dp"
     android:targetCellWidth="2" android:targetCellHeight="2"
+    android:previewImage="@drawable/preview_memory" android:description="@string/widget_memory_text"
     android:resizeMode="horizontal|vertical"
     android:updatePeriodMillis="1800000"
     android:widgetCategory="home_screen" />

@@ -104,7 +104,8 @@ class Apps(private val context: Context, private val access: Access) {
 
     /** `am kill` leaves anything alone that is playing, showing or working. */
     suspend fun close(pkgs: Collection<String>) {
-        (pkgs - untouchable()).forEach { access.run("am", "kill", "--user", "${access.user}", it, timeout = 10) }
+        val names = (pkgs - untouchable()).toTypedArray()
+        if (names.isNotEmpty()) access.run("sh", "-c", "u=\$1; shift; for p; do am kill --user \"\$u\" \"\$p\"; done", "sh", "${access.user}", *names, timeout = 90)
     }
 
     suspend fun freeze(pkg: String, on: Boolean): Boolean {

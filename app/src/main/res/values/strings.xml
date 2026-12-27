@@ -5,6 +5,10 @@
     <string name="widget_memory">Memory</string>
     <string name="widget_buttons">Quick buttons</string>
     <string name="widget_strip">Storage strip</string>
+    <string name="widget_hero_text">Free space, and one tap to clean caches, logs and leftovers</string>
+    <string name="widget_memory_text">Tap to close idle apps and watch the level drop. Needs ADB or root</string>
+    <string name="widget_buttons_text">Clean and close apps on the spot, or open chats and duplicates</string>
+    <string name="widget_strip_text">What is used, what can go and what is free, in one row</string>
     <string name="tile_clean">Clean</string>
     <string name="tile_memory">Memory</string>
 </resources>

@@ -23,9 +23,8 @@ import com.zsk.zcleaner.graph
 import com.zsk.zcleaner.ui.MainActivity
 import com.zsk.zcleaner.ui.bytes
 import java.util.concurrent.TimeUnit
-import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.withContext
 
 private const val CHANNEL = "clean"
 
@@ -36,6 +35,11 @@ fun openApp(context: Context, screen: String? = null): Intent =
 fun quickClean(context: Context) = WorkManager.getInstance(context).enqueueUniqueWork(
     "quick", ExistingWorkPolicy.KEEP,
     OneTimeWorkRequestBuilder<QuickClean>().setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST).build(),
+)
+
+fun quickClose(context: Context) = WorkManager.getInstance(context).enqueueUniqueWork(
+    "close", ExistingWorkPolicy.KEEP,
+    OneTimeWorkRequestBuilder<QuickClose>().setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST).build(),
 )
 
 fun schedule(context: Context, schedule: Schedule) {
@@ -52,18 +56,30 @@ fun schedule(context: Context, schedule: Schedule) {
 class QuickClean(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
         if (!applicationContext.graph.hasFiles) return Result.failure()
-        val result = try {
-            animateWidgets(applicationContext, busy = true)
-            applicationContext.graph.session.quickClean()
-        } finally {
-            withContext(NonCancellable) { animateWidgets(applicationContext, busy = false) }
-        }
-        notify(applicationContext, if (result.freed > 0) "${bytes(result.freed)} back" else "Nothing to clean", null)
+        val freed = runInWidgets(applicationContext, Task.CLEAN) { applicationContext.graph.session.quickClean().freed }
+        notify(applicationContext, if (freed > 0) "${bytes(freed)} back" else "Nothing to clean", null)
         return Result.success()
     }
 
     // Only called before Android 12, where quick work needs a visible notification.
     override suspend fun getForegroundInfo() = ForegroundInfo(2, note(applicationContext, "Cleaning", null))
+}
+
+/** Closing many apps can take longer than a tap on a widget may. */
+class QuickClose(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
+    override suspend fun doWork(): Result {
+        val apps = applicationContext.graph.apps
+        applicationContext.graph.ready.join()
+        runInWidgets(applicationContext, Task.MEMORY) {
+            val before = apps.memory().used
+            if (applicationContext.graph.sandbox == null) apps.close(apps.running().filter { it.idle }.map { it.pkg })
+            delay(1_000)
+            (before - apps.memory().used).coerceAtLeast(0)
+        }
+        return Result.success()
+    }
+
+    override suspend fun getForegroundInfo() = ForegroundInfo(2, note(applicationContext, "Closing idle apps", null))
 }
 
 class Scheduled(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {

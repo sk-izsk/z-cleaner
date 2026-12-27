@@ -20,7 +20,9 @@ import androidx.navigation3.ui.NavDisplay
 import com.zsk.zcleaner.BuildConfig
 import com.zsk.zcleaner.graph
 import com.zsk.zcleaner.scan.Kind
+import com.zsk.zcleaner.widget.refreshWidgets
 import java.io.File
+import kotlinx.coroutines.launch
 
 sealed interface Screen {
     data object Home : Screen
@@ -62,6 +64,12 @@ class MainActivity : ComponentActivity() {
     private val nav: Nav by viewModels()
     /** Goes up each time the app comes back, so permissions are read again. */
     private val visits = mutableIntStateOf(0)
+
+    /** Access may have changed in here, and the widgets show it. */
+    override fun onStop() {
+        super.onStop()
+        graph.scope.launch { refreshWidgets(application) }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)

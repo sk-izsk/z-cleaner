@@ -11,7 +11,6 @@ import com.zsk.zcleaner.ui.bytes
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
@@ -61,12 +60,13 @@ class MemoryTile : ZTile() {
     override fun onStartListening() = show("${graph.apps.memory().percent}% in use")
 
     override fun onClick() {
-        if (!graph.access.elevated) return open("memory")
-        show("Closing idle apps", active = true)
-        graph.scope.launch {
-            graph.apps.close(graph.apps.running().filter { it.idle }.map { it.pkg })
-            delay(1_000)
-            launch(Dispatchers.Main) { onStartListening() }
+        scope.launch {
+            graph.ready.join()
+            if (!graph.access.elevated) return@launch open("memory")
+            show("Closing idle apps", active = true)
+            quickClose(this@MemoryTile).await()
+            WorkManager.getInstance(this@MemoryTile).getWorkInfosForUniqueWorkFlow("close").first { all -> all.all { it.state.isFinished } }
+            onStartListening()
         }
     }
 }

@@ -77,7 +77,10 @@ class Session(private val graph: Graph) {
 
     private suspend fun remember(found: Scan) {
         val safe = defaultPicks(found.groups)
-        val bytes = found.groups.filter { it.kind.safe && it.kind != Kind.APKS }.sumOf { it.root.pickedSize(safe) }
+        // Widgets and tiles promise only what one tap can really clear, so nothing that needs auto-tap.
+        val never = graph.store.settings.first().never
+        val bytes = found.groups.filter { it.kind.safe && it.kind != Kind.APKS }
+            .sumOf { it.root.pickedSize(safe) - stuck(it.root, safe, never, graph.access.level.value, false) }
         graph.store.update { it.copy(safeBytes = bytes, files = found.index.files.size.toLong()) }
         refreshWidgets(graph.app)
     }
