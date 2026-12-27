@@ -1,7 +1,6 @@
 # z-cleaner plan
 
-Status: plan only, nothing built yet.
-Screens and motion: https://claude.ai/artifact/6myJHPCZ7RaWfbwT8e7ETb
+Status: built. What is tested and what is not is listed at the end.
 
 ## What it is
 
@@ -9,7 +8,7 @@ An Android cleaner that works on a normal phone, does more with ADB, and does th
 
 - Package `com.zsk.zcleaner`, Android 8.0 (API 26) and newer, target API 37
 - Licence GPL-3.0, because it reuses SD Maid SE code
-- Released as a signed APK on GitHub, like z-azan and z-awake
+- Meant for a signed APK on GitHub, like z-azan and z-awake
 
 ## What each access level can do
 
@@ -18,7 +17,7 @@ An Android cleaner that works on a normal phone, does more with ADB, and does th
 | Chat media, duplicates, large files, old APKs, empty folders | Yes | Yes | Yes |
 | Leftovers from removed apps | Shared storage | Also `Android/data` and `Android/obb` | Also private app data |
 | App caches, shared part | One Android prompt for all apps | No prompt | No prompt |
-| App caches, private part | Optional auto-tap (accessibility) | Android's cache trim, then checked | Deleted directly |
+| App caches, private part | Optional auto-tap (accessibility) | Android's cache trim for all apps, then checked | Deleted directly, one app at a time |
 | Memory: see totals | Yes | Yes | Yes |
 | Memory: see and close other apps | No, opens App info instead | Yes | Yes |
 | Freeze or uninstall apps | Uninstall only | Freeze, and remove preinstalled apps for your user | Same as ADB |
@@ -121,21 +120,30 @@ com.zsk.zcleaner
 - At least one photo in every duplicate group always stays
 - Commands for ADB and root get paths as separate arguments, never pasted into a command line
 
-## Build order
+## What testing on a phone changed
 
-Each step ends with an APK you can install.
+Tested on a vivo I2401 with Android 17, not rooted.
 
-0. **Proof on your phone.** A tiny test app: cache trim over Shizuku, the Android cache prompt, reading `Android/data`, closing an app. This decides the ADB column above.
-1. **Base.** Repo, licence, build scripts, theme, clutter shape, home, permissions, safety rules, bin.
-2. **Clean.** Scan and clean, App caches, Storage tab.
-3. **Your files.** Chat media and duplicates.
-4. **Deeper.** Shizuku, root, Memory, Apps tab.
-5. **Everywhere.** Widgets, tiles, schedule.
-6. **Release.** Auto-tap fallback, tests on your phone, signed 1.0.0.
+- `pm clear --cache-only` hangs and frees nothing over ADB, so it is not used. Every command has a time limit.
+- WhatsApp with more than one account keeps media in `WhatsApp/accounts/<id>/Media`. Both layouts are read.
+- `LOST.DIR` can hold the only copy of a rescued file, so it is never treated as junk.
+- Install files go to the bin like personal files, because some cannot be downloaded again.
 
-## Needs you
+## Tested and not tested
 
-- Your phone connected over USB or wireless debugging for step 0. None is connected now
-- A rooted phone or emulator to test root. Without one, root ships marked as untested
-- GitHub APKs: Google is rolling out developer verification for apps installed outside Play, worldwide in 2027. You register once as a developer, or install over ADB
+| Part | State |
+|---|---|
+| Scan, clean, bin, undo, chats, duplicates | Tested on the phone inside a folder of dummy files |
+| Scan of real storage | Tested, read only |
+| Themes, 150% text, landscape, widgets, Clean tile | Tested on the phone |
+| Single ADB commands (close, freeze, list, delete) | Tested from a computer |
+| The same commands through Shizuku inside the app | Not tested, Shizuku was not installed |
+| Android's cache prompt and cache trim | Not run, they clear every app |
+| Auto-tap | Not tested, needs accessibility access |
+| Root | Not tested, no rooted phone |
+
+## Before a public release
+
+- Create a release key and `keystore.properties` (see README)
+- Google is rolling out developer verification for apps installed outside Play, worldwide in 2027. Register once as a developer, or install over ADB
 - Google Play is not a goal. Its rules for all-files and accessibility access are strict, and approval is not certain

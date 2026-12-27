@@ -46,6 +46,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.zsk.zcleaner.Graph
 import com.zsk.zcleaner.Settings
 import com.zsk.zcleaner.access.Level
@@ -74,6 +75,7 @@ suspend fun SnackbarHostState.binned(graph: Graph, gone: Set<String>, size: Long
 @Composable
 fun ChatsScreen(graph: Graph, nav: Nav, settings: Settings) {
     val scan = rememberScan(graph)
+    val level by graph.access.level.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     val snack = remember { SnackbarHostState() }
     val context = LocalContext.current
@@ -112,7 +114,7 @@ fun ChatsScreen(graph: Graph, nav: Nav, settings: Settings) {
         }) { padding ->
             if (scan == null) return@Page Waiting("Looking through your chats")
             if (chat == null) return@Page Blank(
-                "No chat media found", if (graph.access.level.value == Level.NORMAL) "Some chat apps keep files where only ADB or root can look." else null,
+                "No chat media found", if (level == Level.NORMAL) "Some chat apps keep files where only ADB or root can look." else null,
                 "Clean deeper",
             ) { nav.go(Screen.Access) }
             LazyVerticalGrid(
