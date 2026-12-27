@@ -119,7 +119,7 @@ fun rememberAskFiles(graph: Graph): () -> Unit {
 fun NeedsFiles(graph: Graph, nav: Nav, title: String, visits: Int, content: @Composable () -> Unit) {
     val allow = rememberAskFiles(graph)
     if (remember(visits) { graph.hasFiles }) content()
-    else Page(title, nav::back) { Blank("Allow file access first", "z-cleaner sends nothing to the internet. What it reads stays on your phone.", "Allow", allow) }
+    else Page(title, nav::back) { Blank("Allow file access first", "z-helm sends nothing to the internet. What it reads stays on your phone.", "Allow", allow) }
 }
 
 fun askUsage(context: Context) {
@@ -237,7 +237,7 @@ private fun CleanScreen(graph: Graph, nav: Nav, settings: Settings, phase: Phase
         val blob by animateColorAsState(if (done) c.onTertiary else c.primary, spring(stiffness = 120f), label = "blob")
 
         if (!full) Row(Modifier.fillMaxWidth().padding(top = top + 12.dp, start = 24.dp, end = 16.dp).height(48.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(if (phase == Phase.Found) "Found" else "z-cleaner", Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.headlineSmall, color = c.onBackground)
+            Text(if (phase == Phase.Found) "Found" else "z-helm", Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.headlineSmall, color = c.onBackground)
             RoundButton(Icons.settings, "Settings") { nav.go(Screen.Settings) }
         }
         Box(Modifier.offset(x, y).size(w.coerceAtLeast(0.dp), h.coerceAtLeast(0.dp)).background(card, RoundedCornerShape(corner.coerceAtLeast(0.dp))))
@@ -347,7 +347,7 @@ private fun HomeTools(graph: Graph, nav: Nav, scan: Scan?, visits: Int, modifier
             }
         }
         when {
-            !hasFiles -> InfoRow("Why file access", "z-cleaner sends nothing to the internet. What it reads stays on your phone.", Icons.lock)
+            !hasFiles -> InfoRow("Why file access", "z-helm sends nothing to the internet. What it reads stays on your phone.", Icons.lock)
             !hasUsage -> InfoRow("See app sizes", "Allow usage access to measure caches", Icons.apps, onClick = { askUsage(context) }) { Icon(Icons.next, null, Modifier.size(20.dp)) }
             else -> InfoRow(
                 "Clean deeper",

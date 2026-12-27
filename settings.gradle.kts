@@ -19,6 +19,6 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "z-cleaner"
+rootProject.name = "z-helm"
 
 include(":app")

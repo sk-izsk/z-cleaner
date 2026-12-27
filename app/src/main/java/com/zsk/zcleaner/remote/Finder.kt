@@ -61,6 +61,14 @@ class Finder(context: Context) {
     suspend fun again(service: String): Found? =
         withTimeoutOrNull(6_000) { announced("_adb-tls-connect._tcp", false).firstOrNull { it.service == service } }
 
+    /** This phone's own wireless debugging, or its pairing box. A port that was just closed can still be announced. */
+    suspend fun mine(pairing: Boolean = false): Found? {
+        val mine = own().map { it.hostAddress!! }.ifEmpty { return null }
+        return withTimeoutOrNull(10_000) {
+            announced(if (pairing) "_adb-tls-pairing._tcp" else "_adb-tls-connect._tcp", pairing).firstOrNull { it.host in mine && Link.answers(it.host, it.port, 1_000) }
+        }
+    }
+
     private fun announced(type: String, pairing: Boolean): Flow<Found> = channelFlow {
         val names = Channel<NsdServiceInfo>(Channel.UNLIMITED)
         val listener = object : NsdManager.DiscoveryListener {

@@ -1,6 +1,6 @@
 /*
  * The list of apps a TV needs comes from Tellyscope (GPL-3.0), https://github.com/man15h/tellyscope,
- * which took its core rule from cleanyourtv by Gathin (MIT). Shortened for z-cleaner in December 2026.
+ * which took its core rule from cleanyourtv by Gathin (MIT). Shortened for z-helm in December 2026.
  */
 package com.zsk.zcleaner.remote
 

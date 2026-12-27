@@ -70,6 +70,7 @@ class Nav : ViewModel() {
             "rules" -> go(Screen.Rules)
             "folders" -> go(Screen.Folders)
             "devices" -> go(Screen.Devices)
+            "access" -> go(Screen.Access)
             "swipe" -> go(Screen.Swipe)
             "unused" -> go(Screen.Unused)
             "shrink" -> go(Screen.Shrink)
@@ -134,6 +135,7 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         graph.access.refresh()
+        graph.scope.launch { graph.access.again() }
         visits.intValue++
     }
 

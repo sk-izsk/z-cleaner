@@ -1,6 +1,6 @@
 <resources>
-    <string name="autotap_label">z-cleaner auto-tap</string>
-    <string name="autotap_text">Opens each app\'s storage page and taps Clear cache for you, only while you are cleaning in z-cleaner. It reads nothing else.</string>
+    <string name="autotap_label">z-helm auto-tap</string>
+    <string name="autotap_text">Opens each app\'s storage page and taps Clear cache for you, only while you are cleaning in z-helm. It reads nothing else.</string>
     <string name="widget_hero">Clean</string>
     <string name="widget_memory">Memory</string>
     <string name="widget_buttons">Quick buttons</string>

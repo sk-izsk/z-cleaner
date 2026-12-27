@@ -1,5 +1,10 @@
 package com.zsk.zcleaner.ui
 
+import android.content.Context
+import android.os.Build
+import android.os.VibrationAttributes
+import android.os.VibrationEffect
+import android.os.Vibrator
 import android.view.KeyEvent
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animateDpAsState
@@ -46,13 +51,13 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
+import com.zsk.zcleaner.graph
 import com.zsk.zcleaner.remote.FarState
 import com.zsk.zcleaner.remote.Spot
 import kotlinx.coroutines.delay
@@ -128,6 +133,15 @@ private fun Live(spot: Spot) {
     Text("Films can stay black here, since their apps forbid it.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
 }
 
+/** Its own vibration: Android drops the usual touch feedback when that is off for the whole phone, and a remote is used without looking. */
+private fun Context.buzz(light: Boolean = false) {
+    if (graph.settings.value?.buzz == false) return
+    val motor = getSystemService(Vibrator::class.java) ?: return
+    val effect = if (Build.VERSION.SDK_INT >= 29) VibrationEffect.createPredefined(if (light) VibrationEffect.EFFECT_TICK else VibrationEffect.EFFECT_CLICK)
+        else VibrationEffect.createOneShot(if (light) 8 else 20, VibrationEffect.DEFAULT_AMPLITUDE)
+    if (Build.VERSION.SDK_INT >= 33) motor.vibrate(effect, VibrationAttributes.createForUsage(VibrationAttributes.USAGE_MEDIA)) else motor.vibrate(effect)
+}
+
 /** Squares up while pressed, like the app's big button. [held]: presses again and again until let go. */
 @Composable
 private fun Key(
@@ -136,20 +150,22 @@ private fun Key(
 ) {
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
-    val feel = LocalHapticFeedback.current
+    val context = LocalContext.current
     val press by rememberUpdatedState(onPress)
     val inset by animateDpAsState(if (pressed) 3.dp else 0.dp, MaterialTheme.motionScheme.fastSpatialSpec(), label = "key")
+    // Felt as the finger lands, like a real key.
+    LaunchedEffect(pressed) { if (pressed) context.buzz() }
     // The click itself sends the first one, so TalkBack and keyboards work too.
     var repeated by remember { mutableStateOf(false) }
     if (held) LaunchedEffect(pressed) {
         if (!pressed) return@LaunchedEffect
         repeated = false
         delay(400)
-        while (true) { repeated = true; press(); delay(130) }
+        while (true) { repeated = true; context.buzz(light = true); press(); delay(130) }
     }
     Box(
         modifier.padding(inset.coerceAtLeast(0.dp)).clip(shape).background(color).clickable(source, androidx.compose.material3.ripple(), role = Role.Button) {
-            if (!repeated) { feel.performHapticFeedback(HapticFeedbackType.ContextClick); press() }
+            if (!repeated) press()
             repeated = false
         }.semantics { contentDescription = name },
         Alignment.Center,

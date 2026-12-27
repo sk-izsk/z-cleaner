@@ -123,7 +123,7 @@ class Link private constructor(private val adb: Kadb) : Shell, AutoCloseable {
      * Throws when the helper cannot run there.
      */
     suspend fun helper(dex: ByteArray, keys: ReceiveChannel<String>, onAnswer: (Boolean) -> Unit) {
-        val path = "/data/local/tmp/z-cleaner-keys.dex"
+        val path = "/data/local/tmp/z-helm-keys.dex"
         talk { adb.push(Buffer().write(dex), path, 420, System.currentTimeMillis()) }
         val stream = talk { adb.open("exec:CLASSPATH=$path app_process / com.zsk.zcleaner.helper.Keys $path") }
         try {

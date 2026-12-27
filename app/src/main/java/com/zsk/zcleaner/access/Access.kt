@@ -7,7 +7,12 @@ import android.content.pm.PackageManager
 import android.os.IBinder
 import android.os.ParcelFileDescriptor
 import android.os.Process as OsProcess
+import android.provider.Settings
 import com.zsk.zcleaner.BuildConfig
+import com.zsk.zcleaner.Graph
+import com.zsk.zcleaner.remote.Far
+import com.zsk.zcleaner.remote.Joined
+import com.zsk.zcleaner.remote.Link
 import com.zsk.zcleaner.scan.FileEntry
 import com.zsk.zcleaner.scan.Index
 import java.io.IOException
@@ -29,14 +34,17 @@ enum class Level { NORMAL, ADB, ROOT }
 
 enum class Helper { MISSING, STOPPED, NOT_ALLOWED, READY }
 
+/** This phone's own wireless debugging. */
+enum class Own { OFF, BUSY, NOT_FOUND, NEEDS_CODE, ON }
+
 class Out(val code: Int, val text: String) {
     val ok get() = code == 0
 }
 
 const val SHIZUKU = "moe.shizuku.privileged.api"
 
-/** Runs commands with ADB rights through Shizuku, or as root. Arguments are never pasted into a command line. */
-class Access(private val context: Context) {
+/** Runs commands with ADB rights, over this phone's own wireless debugging or through Shizuku, or as root. Arguments arrive exactly as they are. */
+class Access(private val context: Context, private val graph: Graph) {
     val user = OsProcess.myUid() / 100_000
     private val _level = MutableStateFlow(Level.NORMAL)
     val level: StateFlow<Level> = _level
@@ -44,8 +52,13 @@ class Access(private val context: Context) {
     val helper: StateFlow<Helper> = _helper
     val elevated get() = level.value != Level.NORMAL
 
+    private val _own = MutableStateFlow(Own.OFF)
+    val own: StateFlow<Own> = _own
+
     private var shell: IShell? = null
     private val gate = Mutex()
+    @Volatile private var link: Link? = null
+    private val linking = Mutex()
 
     init {
         Shizuku.addBinderReceivedListenerSticky { refresh() }
@@ -65,11 +78,68 @@ class Access(private val context: Context) {
             context.packageManager.getLaunchIntentForPackage(SHIZUKU) != null -> Helper.STOPPED
             else -> Helper.MISSING
         }
-        if (_level.value != Level.ROOT) _level.value = if (_helper.value == Helper.READY) Level.ADB else Level.NORMAL
+        if (_level.value != Level.ROOT) _level.value = if (link != null || _helper.value == Helper.READY) Level.ADB else Level.NORMAL
     }
 
     /** A widget can start the app from nothing, and Shizuku needs a moment to say hello. */
-    suspend fun settle() { withTimeoutOrNull(1_500) { helper.first { it != Helper.STOPPED } } }
+    suspend fun settle() {
+        if (graph.store.settings.first().own) connect(wake = true)
+        if (!elevated) withTimeoutOrNull(1_500) { helper.first { it != Helper.STOPPED } }
+    }
+
+    /** Looks again when someone comes back to the app, but leaves debugging off if they turned it off. */
+    suspend fun again() { if (link?.open != true && graph.store.settings.first().own) connect(wake = false) }
+
+    /** Connects to this phone itself. [wake] turns wireless debugging on first, which works once the app was connected before. */
+    suspend fun connect(wake: Boolean): Own = linking.withLock {
+        if (link?.open == true) return Own.ON
+        drop()
+        _own.value = Own.BUSY
+        var now = Own.NOT_FOUND
+        try {
+            graph.remote.key()
+            if (wake && canWake) runCatching { Settings.Global.putInt(context.contentResolver, "adb_wifi_enabled", 1) }
+            val at = graph.remote.finder.mine()
+            when (val joined = at?.let { Link.join(it.host, it.port) }) {
+                is Joined.Ok -> {
+                    link = joined.link
+                    now = Own.ON
+                    graph.store.update { it.copy(own = true) }
+                    // Lets the app turn wireless debugging on again after a restart.
+                    if (!canWake) joined.link.quietly { joined.link.run(Far.line("pm", "grant", "--user", "$user", context.packageName, WAKE), 10) }
+                }
+                Joined.NeedsCode -> now = Own.NEEDS_CODE
+                else -> Unit
+            }
+        } catch (_: IOException) {
+        } finally {
+            _own.value = now
+            refresh()
+        }
+        now
+    }
+
+    val canWake get() = context.checkSelfPermission(WAKE) == PackageManager.PERMISSION_GRANTED
+
+    /** Null when it worked, else what to tell the person. */
+    suspend fun pair(code: String): String? {
+        graph.remote.key()
+        val at = graph.remote.finder.mine(pairing = true) ?: return "No pairing box found. Open it again, keep it open and type its new code."
+        Link.pair(at.host, at.port, code)?.let { return it }
+        return if (connect(wake = false) == Own.ON) null else "Paired, but wireless debugging did not answer. Open z-helm and try again."
+    }
+
+    suspend fun leave() {
+        graph.store.update { it.copy(own = false) }
+        linking.withLock { drop(); _own.value = Own.OFF }
+        refresh()
+    }
+
+    private suspend fun drop() {
+        val old = link ?: return
+        link = null
+        withContext(Dispatchers.IO) { runCatching { old.close() } }
+    }
 
     /** Null while Shizuku's binder is here but not answering yet; the listener asks again once it does. */
     private fun allowed() = try {
@@ -100,7 +170,7 @@ class Access(private val context: Context) {
 
     suspend fun run(vararg args: String, timeout: Int = 60): Out = when (level.value) {
         Level.ROOT -> su(args.toList(), timeout)
-        Level.ADB -> shizuku(args.toList(), timeout)
+        Level.ADB -> direct(args, timeout) ?: shizuku(args.toList(), timeout)
         Level.NORMAL -> Out(-1, "")
     }
 
@@ -118,14 +188,28 @@ class Access(private val context: Context) {
     /** Returns the paths that are really gone. */
     suspend fun remove(paths: List<String>): Set<String> {
         val gone = HashSet<String>()
-        for (batch in paths.chunked(200)) {
-            val real = batch.associateBy(::map)
-            run("sh", "-c", REMOVE, "sh", *real.keys.toTypedArray()).text.lines().mapNotNullTo(gone) { real[it] }
+        val real = paths.associateBy(::map)
+        for (batch in Far.batches(real.keys.toList())) {
+            run("sh", "-c", REMOVE, "sh", *batch.toTypedArray()).text.lines().mapNotNullTo(gone) { real[it] }
         }
         return gone
     }
 
+    /** Null when this phone is not connected directly, so that Shizuku can try. */
+    private suspend fun direct(args: Array<out String>, timeout: Int): Out? {
+        if (link == null) return null
+        // Wi-Fi went away or debugging was restarted. Nothing was sent yet, so this can safely try once more.
+        if (link?.open != true && connect(wake = false) != Own.ON) return null
+        return try {
+            link?.run(Far.line(*args) + " 2>&1", timeout)
+        } catch (_: IOException) {
+            Out(-1, "")
+        }
+    }
+
     companion object {
+        private const val WAKE = "android.permission.WRITE_SECURE_SETTINGS"
+
         /**
          * A fixed script; the paths are its arguments. Skips a path when a folder on the way is a link, since an app
          * could point its cache somewhere else, and prints only what is surely gone. /data/user/0 is Android's own link.

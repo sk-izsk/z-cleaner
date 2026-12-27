@@ -65,7 +65,7 @@ import com.zsk.zcleaner.scan.Node
 import com.zsk.zcleaner.scan.binned
 import kotlinx.coroutines.launch
 
-private const val NEAR = "android.permission.ACCESS_LOCAL_NETWORK"
+internal const val NEAR = "android.permission.ACCESS_LOCAL_NETWORK"
 
 /** Phones and TVs in the same network. Each one that is connected stays connected while others are used. */
 @Composable
@@ -75,7 +75,7 @@ fun DevicesScreen(graph: Graph, nav: Nav, settings: Settings) {
     var allowed by remember { mutableStateOf(Build.VERSION.SDK_INT < 37 || context.checkSelfPermission(NEAR) == PackageManager.PERMISSION_GRANTED) }
     val ask = rememberLauncherForActivityResult(RequestPermission()) { allowed = it }
     if (!allowed) return Page("Other devices", nav::back) {
-        Blank("Clean another phone or a TV", "z-cleaner needs to see devices on your Wi-Fi. It connects only to the ones you choose, and never to the internet.", "Allow") { ask.launch(NEAR) }
+        Blank("Your other phones and TVs", "z-helm needs to see devices on your Wi-Fi. It connects only to the ones you choose, and never to the internet.", "Allow") { ask.launch(NEAR) }
     }
     val found = remember { mutableStateMapOf<String, Found>() }
     LaunchedEffect(Unit) { graph.remote.finder.look().collect { found[it.host] = found[it.host]?.takeIf { old -> old.service != null } ?: it } }

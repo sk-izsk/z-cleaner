@@ -9,8 +9,8 @@ export PATH="$JAVA_HOME/bin:$PATH"
 mkdir -p "$TMPDIR" "$PROJECT_DIR/dist"
 cd "$PROJECT_DIR"
 if [ ! -f .build-tools/debug.keystore ]; then
- keytool -genkeypair -keystore .build-tools/debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname 'CN=z-cleaner Debug,O=ZSK,C=CA'
+ keytool -genkeypair -keystore .build-tools/debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname 'CN=z-helm Debug,O=ZSK,C=CA'
 fi
 ./gradlew :app:assembleDebug "$@"
-cp app/build/outputs/apk/debug/app-debug.apk dist/z-cleaner-debug.apk
-shasum -a 256 dist/z-cleaner-debug.apk
+cp app/build/outputs/apk/debug/app-debug.apk dist/z-helm-debug.apk
+shasum -a 256 dist/z-helm-debug.apk

@@ -141,7 +141,7 @@ fun ChatsScreen(graph: Graph, nav: Nav, settings: Settings) {
                         }
                         if (likely.isNotEmpty()) InfoRow(
                             if (likely.size == 1) "Watch ${ChatApp.own(likely[0].first).title} too?" else "${likely.size} more chat folders found",
-                            "${bytes(likely.sumOf { it.second })} in folders of apps z-cleaner does not know", Icons.folder, onClick = { nav.go(Screen.Folders) },
+                            "${bytes(likely.sumOf { it.second })} in folders of apps z-helm does not know", Icons.folder, onClick = { nav.go(Screen.Folders) },
                         ) { Icon(Icons.next, null, Modifier.size(18.dp)) }
                         if (files.isEmpty()) {
                             InfoRow(

@@ -19,8 +19,8 @@ android {
         minSdk = 26
         targetSdk = 37
         versionCode = 7
-        versionName = "1.4.0"
-        manifestPlaceholders["appLabel"] = "z-cleaner"
+        versionName = "2.0.0"
+        manifestPlaceholders["appLabel"] = "z-helm"
     }
     signingConfigs {
         getByName("debug") {
@@ -41,7 +41,7 @@ android {
         debug {
             applicationIdSuffix = ".debug"
             versionNameSuffix = "-debug"
-            manifestPlaceholders["appLabel"] = "z-cleaner Debug"
+            manifestPlaceholders["appLabel"] = "z-helm Debug"
         }
         release {
             isMinifyEnabled = true

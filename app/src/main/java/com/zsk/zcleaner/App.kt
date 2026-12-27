@@ -42,7 +42,7 @@ class Graph(val app: Application) {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     val store = Store(app)
     val settings = store.settings.stateIn(scope, SharingStarted.Eagerly, null)
-    val access = Access(app)
+    val access = Access(app, this)
     val apps = Apps(app, access)
 
     /** Debug builds only: a folder that stands in for shared storage, so tests never see real files. It outlives a restart. */
@@ -61,7 +61,7 @@ class Graph(val app: Application) {
     val session = Session(this)
     val remote = Remote(this)
 
-    /** Done once Shizuku or root, if there, has answered. */
+    /** Done once ADB or root, if there, has answered. */
     val ready = scope.launch { if (store.settings.first().root) access.askRoot() else access.settle() }
 
     init {

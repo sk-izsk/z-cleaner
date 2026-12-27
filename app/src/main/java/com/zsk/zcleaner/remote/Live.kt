@@ -14,7 +14,12 @@ const val LIVE_HEIGHT = 540
 fun play(pieces: BlockingQueue<ByteArray>, surface: Surface, onPicture: () -> Unit) {
     val codec = MediaCodec.createDecoderByType(MediaFormat.MIMETYPE_VIDEO_AVC)
     try {
-        codec.configure(MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, LIVE_WIDTH, LIVE_HEIGHT), surface, null, 0)
+        val format = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, LIVE_WIDTH, LIVE_HEIGHT)
+        // Else some decoders keep the first 20 pictures back. A decoder that does not know a key skips it.
+        format.setInteger("low-latency", 1)
+        format.setInteger("vendor.qti-ext-dec-low-latency.enable", 1)
+        format.setInteger("vendor.qti-ext-dec-picture-order.enable", 1)
+        codec.configure(format, surface, null, 0)
         codec.start()
         val info = MediaCodec.BufferInfo()
         val units = Units()

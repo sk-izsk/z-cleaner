@@ -1,7 +1,7 @@
 /*
  * Rule format, matching and data from SD Maid SE by d4rken (GPL-3.0),
  * https://github.com/d4rken-org/sdmaid-se at 066df15.
- * JsonAppSieve and ManualMarker rewritten for z-cleaner in December 2026: plain string checks, no regex markers.
+ * JsonAppSieve and ManualMarker rewritten for z-helm in December 2026: plain string checks, no regex markers.
  */
 package com.zsk.zcleaner.scan
 

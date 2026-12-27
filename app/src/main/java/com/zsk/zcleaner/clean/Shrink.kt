@@ -231,7 +231,7 @@ class ShrinkWork(context: Context, params: WorkerParameters) : CoroutineWorker(c
                 transformer.addListener(object : Transformer.Listener {
                     override fun onCompleted(composition: Composition, result: ExportResult) = next.resume(true)
                     override fun onError(composition: Composition, result: ExportResult, error: ExportException) {
-                        android.util.Log.w("z-cleaner", "Video not made smaller", error)
+                        android.util.Log.w("z-helm", "Video not made smaller", error)
                         next.resume(false)
                     }
                 })

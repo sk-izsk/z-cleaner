@@ -105,6 +105,9 @@ fun SettingsScreen(graph: Graph, nav: Nav, s: Settings) {
             InfoRow("Chat rules", if (s.rules.isEmpty()) "Move old chat media to the bin by itself" else if (s.rules.size == 1) "On for 1 app" else "On for ${s.rules.size} apps", Icons.chat, last = false, onClick = { nav.go(Screen.Rules) }) { Icon(Icons.next, null, Modifier.size(18.dp)) }
             InfoRow("Watched folders", if (s.folders.isEmpty()) "For modded apps with a folder of their own" else s.folders.sorted().joinToString(), Icons.folder, first = false, onClick = { nav.go(Screen.Folders) }) { Icon(Icons.next, null, Modifier.size(18.dp)) }
 
+            Label("Remote control")
+            SwitchRow("Vibrate on every key", "Also when touch feedback is off on this phone", s.buzz) { on -> set { it.copy(buzz = on) } }
+
             Label("Never clean")
             if (s.never.isEmpty()) InfoRow("Nothing yet", "Open any list and tap Never clean on an app, folder or file.", Icons.lock)
             else Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -119,10 +122,10 @@ fun SettingsScreen(graph: Graph, nav: Nav, s: Settings) {
 
             Label("More")
             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                InfoRow("Other devices", "Clean another phone or a TV over Wi-Fi", Icons.tv, last = false, onClick = { nav.go(Screen.Devices) }) { Icon(Icons.next, null, Modifier.size(18.dp)) }
+                InfoRow("Other devices", "Clean and control phones and TVs over Wi-Fi", Icons.tv, last = false, onClick = { nav.go(Screen.Devices) }) { Icon(Icons.next, null, Modifier.size(18.dp)) }
                 InfoRow("Access", "ADB, root and auto-tap", Icons.plug, first = false, last = false, onClick = { nav.go(Screen.Access) }) { Icon(Icons.next, null, Modifier.size(18.dp)) }
                 InfoRow(
-                    "Thanks to SD Maid SE", "z-cleaner reuses its app database, cache rules, chat paths and photo comparison. By d4rken and contributors, GPL-3.0.",
+                    "Thanks to SD Maid SE", "z-helm reuses its app database, cache rules, chat paths and photo comparison. By d4rken and contributors, GPL-3.0.",
                     Icons.spark, first = false, last = false, onClick = { open("https://github.com/d4rken-org/sdmaid-se") },
                 ) { Icon(Icons.next, null, Modifier.size(18.dp)) }
                 InfoRow(
@@ -130,8 +133,8 @@ fun SettingsScreen(graph: Graph, nav: Nav, s: Settings) {
                     Icons.tv, first = false, last = false, onClick = { open("https://github.com/man15h/tellyscope") },
                 ) { Icon(Icons.next, null, Modifier.size(18.dp)) }
                 InfoRow(
-                    "Source code", "z-cleaner ${BuildConfig.VERSION_NAME}, GPL-3.0. No ads, no tracking, nothing sent to the internet.",
-                    Icons.log, first = false, onClick = { open("https://github.com/sk-izsk/z-cleaner") },
+                    "Source code", "z-helm ${BuildConfig.VERSION_NAME}, GPL-3.0. No ads, no tracking, nothing sent to the internet.",
+                    Icons.log, first = false, onClick = { open("https://github.com/sk-izsk/z-helm") },
                 ) { Icon(Icons.next, null, Modifier.size(18.dp)) }
             }
         }

@@ -169,11 +169,11 @@ class Spot(private val graph: Graph, first: Device) {
         }
     }
 
-    /** Copies what is ticked into Download/z-cleaner on this phone. The device keeps its own. */
+    /** Copies what is ticked into Download/z-helm on this phone. The device keeps its own. */
     fun copyHere() = work("Looking inside") { _ ->
         val link = link!!
         val picked = state.value.files.filter { it.path in state.value.marks }
-        val base = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "z-cleaner/${plainName(device.name)}")
+        val base = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "z-helm/${plainName(device.name)}")
         // Links inside folders are left out, since they can lead in circles.
         val all = ArrayList<Pair<Entry, File>>()
         suspend fun add(entry: Entry, to: File) {
@@ -181,7 +181,7 @@ class Spot(private val graph: Graph, first: Device) {
         }
         picked.forEach { add(it, File(base, freeName(plainName(it.name)) { n -> File(base, n).exists() })) }
         if (all.isEmpty()) throw Refused("Nothing in there to copy, or Android keeps it closed.")
-        if (!base.isDirectory && !base.mkdirs()) throw Refused("This phone did not let z-cleaner save there. Allow file access first.")
+        if (!base.isDirectory && !base.mkdirs()) throw Refused("This phone did not let z-helm save there. Allow file access first.")
         val size = all.sumOf { it.first.size }
         if (size > base.usableSpace - SPARE) throw Refused("Not enough space here for ${bytes(size)}.")
         val step = progress("Copying here", size)
@@ -205,7 +205,7 @@ class Spot(private val graph: Graph, first: Device) {
         change {
             it.copy(
                 marks = emptySet(), saved = all.singleOrNull()?.second?.path?.takeIf { n == 1 },
-                message = "${count(n)} copied to Download/z-cleaner/${base.name}" + if (closed > 0) ". ${count(closed)} could not be read" else "",
+                message = "${count(n)} copied to Download/z-helm/${base.name}" + if (closed > 0) ". ${count(closed)} could not be read" else "",
             )
         }
     }
@@ -275,13 +275,13 @@ class Spot(private val graph: Graph, first: Device) {
     }
 
     fun screenshot() = work("Taking a screenshot") { _ ->
-        val base = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "z-cleaner/${plainName(device.name)}")
-        if (!base.isDirectory && !base.mkdirs()) throw Refused("This phone did not let z-cleaner save there. Allow file access first.")
+        val base = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "z-helm/${plainName(device.name)}")
+        if (!base.isDirectory && !base.mkdirs()) throw Refused("This phone did not let z-helm save there. Allow file access first.")
         val to = File(base, freeName("Screenshot ${SimpleDateFormat("yyyy-MM-dd HH.mm.ss", Locale.US).format(Date())}.png") { File(base, it).exists() })
         link!!.save("exec:screencap -p", to)
         if (to.length() < 100) { to.delete(); throw Refused("The device did not give a picture.") }
         MediaScannerConnection.scanFile(graph.app, arrayOf(to.path), null, null)
-        change { it.copy(saved = to.path, message = "Saved in Download/z-cleaner/${base.name}") }
+        change { it.copy(saved = to.path, message = "Saved in Download/z-helm/${base.name}") }
     }
 
     /** Full means someone presses faster than the TV answers. Those presses are dropped, so it never runs on by itself. */

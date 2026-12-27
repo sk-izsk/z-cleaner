@@ -1,7 +1,7 @@
 /*
  * PHash is the similar-photo comparison from SD Maid SE by d4rken (GPL-3.0),
  * https://github.com/d4rken-org/sdmaid-se at 066df15, itself based on Elliot Shepherd's pHash.
- * Changed for z-cleaner in December 2026: works on a plain array, returns two longs.
+ * Changed for z-helm in December 2026: works on a plain array, returns two longs.
  */
 package com.zsk.zcleaner.scan
 
