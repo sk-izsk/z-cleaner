@@ -72,8 +72,14 @@ class ChatApp(val name: String, val pkgs: List<String>, private val folders: Reg
         val all = listOf(
             ChatApp("WhatsApp", listOf("com.whatsapp"), rx("(?:Android/media/com\\.whatsapp/)?WhatsApp/(?:accounts/\\d+/)?Media/WhatsApp (?:Images|Video|Animated Gifs|Audio|Documents|Voice Notes|Video Notes)")),
             ChatApp("WhatsApp Business", listOf("com.whatsapp.w4b"), rx("(?:Android/media/com\\.whatsapp\\.w4b/)?WhatsApp Business/(?:accounts/\\d+/)?Media/WhatsApp Business (?:Images|Video|Animated Gifs|Audio|Documents|Voice Notes|Video Notes)")),
-            ChatApp("Telegram", listOf("org.telegram.messenger", "org.telegram.messenger.web", "org.telegram.plus", "org.thunderdog.challegram"), rx("Telegram/Telegram (?:Audio|Documents|Images|Video|Stories|Files)|(?:Pictures|Movies|Music|Download)/Telegram|Android/(?:data|media)/org\\.(?:telegram|thunderdog)\\.[\\w.]+/(?:files/)?(?:Telegram/Telegram (?:Audio|Documents|Images|Video|Stories|Files)|documents|music|videos|video_notes|animations|voice|photos|stories)")),
+            ChatApp("Telegram", listOf("org.telegram.messenger", "org.telegram.messenger.web", "org.telegram.plus", "org.thunderdog.challegram"), rx("Telegram/Telegram (?:Audio|Documents|Images|Video|Stories|Files)|(?:Pictures|Movies|Music|Download)/(?:Telegram|AyuGram)|Android/(?:data|media)/org\\.(?:telegram|thunderdog)\\.[\\w.]+/(?:files/)?(?:Telegram/Telegram (?:Audio|Documents|Images|Video|Stories|Files)|documents|music|videos|video_notes|animations|voice|photos|stories)")),
             ChatApp("Messenger", listOf("com.facebook.orca"), rx("(?:Pictures|Movies|DCIM)/Messenger")),
+            // These keep chats inside the app; only what was saved to the phone can be listed.
+            ChatApp("Instagram", listOf("com.instagram.android"), rx("(?:Pictures|Movies|DCIM|Download)/Instagram")),
+            ChatApp("Snapchat", listOf("com.snapchat.android"), rx("(?:(?:Pictures|Movies|DCIM|Download)/)?Snapchat")),
+            ChatApp("Signal", listOf("org.thoughtcrime.securesms"), rx("(?:Pictures|Movies|Music|DCIM|Download)/Signal")),
+            ChatApp("Discord", listOf("com.discord"), rx("(?:Pictures|Movies|DCIM|Download)/Discord")),
+            ChatApp("Slack", listOf("com.Slack"), rx("(?:Pictures|Movies|DCIM|Download)/Slack")),
             ChatApp("Viber", listOf("com.viber.voip"), rx("viber/media/[^/]+|(?:Pictures|Movies)/Viber|Android/data/com\\.viber\\.voip/files/\\.(?:converted_gifs|converted_videos|import|image|video|gif|ptt|vptt)")),
             ChatApp("WeChat", listOf("com.tencent.mm"), rx("(?:Pictures|Movies)/(?:WeiXin|WeChat)|(?:Android/data/com\\.tencent\\.mm|tencent)/MicroMsg/[^/]+/(?:sns|video|image2|voice2)")),
         )

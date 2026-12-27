@@ -7,6 +7,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
@@ -20,6 +21,7 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -50,7 +52,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.zsk.zcleaner.Graph
 import com.zsk.zcleaner.Settings
 import com.zsk.zcleaner.access.Level
+import com.zsk.zcleaner.scan.ChatApp
 import com.zsk.zcleaner.scan.ChatFile
+import com.zsk.zcleaner.scan.ChatMedia
 import com.zsk.zcleaner.scan.Kind
 import com.zsk.zcleaner.scan.Type
 import com.zsk.zcleaner.scan.isNever
@@ -87,19 +91,24 @@ fun ChatsScreen(graph: Graph, nav: Nav, settings: Settings) {
     var sent by rememberSaveable { mutableStateOf(false) }
     var picked by remember { mutableStateOf(emptySet<String>()) }
     val chats = remember(scan, settings.never) {
-        scan?.chats.orEmpty().filter { "chat:${it.app.name}" !in settings.never && it.app.pkgs.none { p -> "pkg:$p" in settings.never } }
+        val found = scan?.chats.orEmpty()
+        val installed = scan?.apps.orEmpty().mapTo(HashSet()) { it.pkg }
+        // Installed apps with nothing to show are listed too, so it is clear they were looked at.
+        val empty = ChatApp.all.filter { app -> found.none { it.app == app } && app.pkgs.any { it in installed } }
+        (found + empty.map { ChatMedia(it, emptyList()) }).filter { "chat:${it.app.name}" !in settings.never && it.app.pkgs.none { p -> "pkg:$p" in settings.never } }
     }
-    val chat = chats.find { it.app.name == appName } ?: chats.firstOrNull()
+    val chat = chats.find { it.app.name == appName }
+    val files = remember(chats, chat) { chat?.files ?: chats.flatMap { it.files }.sortedByDescending { it.entry.size } }
     val now = remember { System.currentTimeMillis() }
-    val shown = remember(chat, type, old, big, sent, settings.never) {
-        chat?.files.orEmpty().filter {
+    val shown = remember(files, type, old, big, sent, settings.never) {
+        files.filter {
             (type == null || it.type == type) && (!old || it.entry.time < now - 182 * 86_400_000L) &&
                 (!big || it.entry.size > 10_000_000) && (!sent || it.sent) && !isNever(settings.never, it.entry.path)
         }
     }
     val chosen = remember(shown, picked) { shown.filter { it.entry.path in picked } }
     Box {
-        Page("Chat media", nav::back, button = if (chat == null) null else {
+        Page("Chat media", nav::back, button = if (files.isEmpty()) null else {
             {
                 val size = chosen.sumOf { it.entry.size }
                 BigButton(if (chosen.isEmpty()) "Pick files to clean" else "Move ${chosen.size} to bin, ${bytes(size)}", enabled = chosen.isNotEmpty()) {
@@ -113,7 +122,7 @@ fun ChatsScreen(graph: Graph, nav: Nav, settings: Settings) {
             }
         }) { padding ->
             if (scan == null) return@Page Waiting("Looking through your chats")
-            if (chat == null) return@Page Blank(
+            if (chats.isEmpty()) return@Page Blank(
                 "No chat media found", if (level == Level.NORMAL) "Some chat apps keep files where only ADB or root can look." else null,
                 "Clean deeper",
             ) { nav.go(Screen.Access) }
@@ -123,21 +132,33 @@ fun ChatsScreen(graph: Graph, nav: Nav, settings: Settings) {
             ) {
                 item(key = "head", span = { GridItemSpan(maxLineSpan) }) {
                     Column(Modifier.padding(bottom = 6.dp), Arrangement.spacedBy(10.dp)) {
-                        if (chats.size > 1) Segments(chats.take(4), chat, { it.app.name }) { appName = it.app.name; type = null; picked = emptySet() }
+                        if (chats.size > 1) FlowRow(Modifier.selectableGroup(), Arrangement.spacedBy(8.dp)) {
+                            fun show(name: String?) { appName = name; type = null; sent = false; picked = emptySet() }
+                            FilterChip(chat == null, { show(null) }, { Text("All ${bytes(chats.sumOf { it.size })}") })
+                            chats.forEach { FilterChip(it == chat, { show(it.app.name) }, { Text(if (it.files.isEmpty()) it.app.name else "${it.app.name} ${bytes(it.size)}") }) }
+                        }
+                        if (files.isEmpty()) {
+                            InfoRow(
+                                if (chat == null) "No saved chat files found" else "No saved ${chat.app.name} files found",
+                                if (level == Level.NORMAL) "Some chat apps keep files where only ADB or root can look." else "Chats kept inside the app are not listed. Its cache can be cleared in App caches.",
+                                Icons.plug,
+                            )
+                            return@Column
+                        }
                         Column(Modifier.fillMaxWidth().background(c.primaryContainer, RoundedCornerShape(32.dp)).padding(20.dp), Arrangement.spacedBy(12.dp)) {
                             Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text(bytes(chat.size), color = c.onPrimaryContainer, style = MaterialTheme.typography.displaySmall)
-                                Text("in ${chat.app.name}", Modifier.padding(bottom = 6.dp), color = c.onPrimaryContainer, style = MaterialTheme.typography.titleMedium)
+                                Text(bytes(files.sumOf { it.entry.size }), color = c.onPrimaryContainer, style = MaterialTheme.typography.displaySmall)
+                                Text("in ${chat?.app?.name ?: "all chat apps"}", Modifier.padding(bottom = 6.dp), color = c.onPrimaryContainer, style = MaterialTheme.typography.titleMedium)
                             }
-                            TypeBar(chat.files, type) { type = if (type == it) null else it }
+                            TypeBar(files, type) { type = if (type == it) null else it }
                         }
                         Row(Modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
                             FilterChip(old, { old = !old }, { Text("Over 6 months") })
                             FilterChip(big, { big = !big }, { Text("Over 10 MB") })
-                            if (chat.files.any { it.sent }) FilterChip(sent, { sent = !sent }, { Text("Sent by you") })
+                            if (files.any { it.sent }) FilterChip(sent, { sent = !sent }, { Text("Sent by you") })
                         }
                         Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
-                            Text("${shown.size} files", Modifier.weight(1f).padding(start = 8.dp), style = MaterialTheme.typography.titleSmall)
+                            Text(if (shown.size == 1) "1 file" else "${shown.size} files", Modifier.weight(1f).padding(start = 8.dp), style = MaterialTheme.typography.titleSmall)
                             SmallButton("All", enabled = shown.isNotEmpty()) { picked = shown.mapTo(HashSet()) { it.entry.path } }
                             SmallButton("None", enabled = picked.isNotEmpty()) { picked = emptySet() }
                         }
