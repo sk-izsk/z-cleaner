@@ -56,6 +56,7 @@ class Session(private val graph: Graph) {
     }
 
     private suspend fun look(slow: Boolean, on: (((Phase.Scanning) -> Phase.Scanning)) -> Unit = {}): Scan = gate.withLock {
+        graph.ready.join()
         val found = graph.scanner.scan(
             graph.store.settings.first().never,
             onFiles = { n -> on { it.copy(files = n) } },
@@ -64,10 +65,12 @@ class Session(private val graph: Graph) {
                 if (slow) delay(260) // long enough to see its bump grow
             },
         )
+        // A look in the background must not tick again what someone just left out.
+        val fresh = slow || scan.value == null
         scan.value = found
         // Android's own prompt asks before the shared caches go, so they can start ticked.
         val shared = found.groups.flatMap { it.root.leaves() }.filter { it.key == SHARED_ALL }.map { it.key }
-        picked.value = defaultPicks(found.groups) + shared
+        if (fresh) picked.value = defaultPicks(found.groups) + shared
         remember(found)
         found
     }
@@ -140,8 +143,9 @@ class Session(private val graph: Graph) {
     suspend fun neverClean(node: Node) {
         val key = node.pkg?.let { "pkg:$it" } ?: node.key.removeSuffix("/")
         graph.store.update { it.copy(never = it.never + key) }
-        picked.update { node.set(it, false) }
-        val never = setOf(key)
+        // Android's prompt clears every app, so it goes too once one app must stay.
+        val never = if (node.pkg != null) setOf(key, SHARED_ALL) else setOf(key)
+        picked.update { node.set(it, false) - never }
         scan.update { s -> s?.let { rebuilt(it, it.groups.map { g -> Group(g.kind, g.nodes.mapNotNull { n -> n.without(never) }) }, never) } }
         scan.value?.let { remember(it) }
     }

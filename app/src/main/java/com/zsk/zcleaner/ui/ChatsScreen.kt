@@ -71,7 +71,7 @@ suspend fun SnackbarHostState.binned(graph: Graph, gone: Set<String>, size: Long
         return
     }
     if (showSnackbar("${bytes(size)} in the bin for 30 days", "Undo") == SnackbarResult.ActionPerformed) {
-        graph.bin.items.first().filter { it.path in gone }.forEach { graph.bin.restore(it) }
+        graph.bin.items.first().filter { it.path in gone }.distinctBy { it.path }.forEach { graph.bin.restore(it) }
         graph.session.start(quiet = true)
     }
 }

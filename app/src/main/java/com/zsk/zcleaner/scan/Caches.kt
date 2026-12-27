@@ -34,6 +34,8 @@ fun caches(
         }
         val pkg = path.substringBefore('/')
         if (area != Area.SDCARD && pkg !in names) continue
+        // Install files have their own group, which knows whether they are still needed and uses the bin.
+        if (area == Area.SDCARD && file.ext == "apk") continue
         // A file written a moment ago may still be in use.
         if (now - file.time in 0..60_000) continue
         if (area == Area.PUBLIC_DATA && path.startsWith("$pkg/cache/", true)) {
@@ -74,7 +76,7 @@ fun stuck(root: Node, picked: Set<String>, never: Set<String>, level: Level, aut
     if (level != Level.ADB || autoTap || root.state(picked) == true && never.none { it.startsWith("pkg:") }) 0
     else root.leaves().filter { it.key.startsWith(PRIVATE) && it.key in picked }.sumOf { it.size }
 
-/** Reads `du -k -d 1` lines for private cache folders. */
+/** Reads `du -a -k -d 1` lines for private cache folders. */
 fun parseInside(text: String): Map<String, List<FileEntry>> = text.lineSequence().mapNotNull { line ->
     val cells = line.split('\t', limit = 2)
     val parts = cells.getOrNull(1)?.split('/') ?: return@mapNotNull null

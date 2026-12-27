@@ -23,7 +23,9 @@ import com.zsk.zcleaner.graph
 import com.zsk.zcleaner.ui.MainActivity
 import com.zsk.zcleaner.ui.bytes
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withContext
 
 private const val CHANNEL = "clean"
 
@@ -31,12 +33,10 @@ fun openApp(context: Context, screen: String? = null): Intent =
     Intent(context, MainActivity::class.java).putExtra("open", screen)
         .setAction("open.$screen").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 
-fun quickClean(context: Context) {
-    WorkManager.getInstance(context).enqueueUniqueWork(
-        "quick", ExistingWorkPolicy.KEEP,
-        OneTimeWorkRequestBuilder<QuickClean>().setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST).build(),
-    )
-}
+fun quickClean(context: Context) = WorkManager.getInstance(context).enqueueUniqueWork(
+    "quick", ExistingWorkPolicy.KEEP,
+    OneTimeWorkRequestBuilder<QuickClean>().setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST).build(),
+)
 
 fun schedule(context: Context, schedule: Schedule) {
     val work = WorkManager.getInstance(context)
@@ -52,11 +52,11 @@ fun schedule(context: Context, schedule: Schedule) {
 class QuickClean(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
         if (!applicationContext.graph.hasFiles) return Result.failure()
-        animateWidgets(applicationContext, busy = true)
         val result = try {
+            animateWidgets(applicationContext, busy = true)
             applicationContext.graph.session.quickClean()
         } finally {
-            animateWidgets(applicationContext, busy = false)
+            withContext(NonCancellable) { animateWidgets(applicationContext, busy = false) }
         }
         notify(applicationContext, if (result.freed > 0) "${bytes(result.freed)} back" else "Nothing to clean", null)
         return Result.success()

@@ -62,6 +62,7 @@ import com.zsk.zcleaner.ui.scheme
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
 
 class WidgetState(
     val settings: Settings, val free: Long, val total: Long, val memory: Memory,
@@ -84,9 +85,8 @@ private suspend fun read(context: Context): WidgetState {
 }
 
 suspend fun refreshWidgets(context: Context) {
-    val busy = state.value
     val fresh = read(context)
-    state.value = if (busy?.busy == true) fresh.copy(busy.clutter, busy.turn, true) else fresh
+    state.update { now -> if (now?.busy == true) fresh.copy(now.clutter, now.turn, true) else fresh }
     widgets.forEach { it.updateAll(context) }
 }
 
@@ -146,7 +146,7 @@ abstract class ZWidget : GlanceAppWidget() {
     override val sizeMode = SizeMode.Exact
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        if (state.value == null) state.value = read(context)
+        if (state.value?.busy != true) state.value = read(context)
         provideContent {
             val now by state.collectAsState()
             now?.let { Content(it) }

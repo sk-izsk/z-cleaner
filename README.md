@@ -60,7 +60,7 @@ adb shell am start -n com.zsk.zcleaner.debug/com.zsk.zcleaner.ui.MainActivity --
 
 ## Credits
 
-z-cleaner reuses parts of [SD Maid SE](https://github.com/d4rken-org/sdmaid-se) by d4rken and contributors (GPL-3.0, commit `066df15`): the database of app folders, the cache rules, the chat paths and the photo comparison. The files in `app/src/main/assets/sdmaid` are copied from it; the Kotlin that reads them was rewritten. SD Maid SE is not involved in this app and does not support it.
+z-cleaner reuses parts of [SD Maid SE](https://github.com/d4rken-org/sdmaid-se) by d4rken and contributors (GPL-3.0, commit `066df15`): the database of app folders, the cache rules, the chat paths and the photo comparison. The files in `app/src/main/assets/sdmaid` are copied from it, with two wrong folder owners corrected; the Kotlin that reads them was rewritten. SD Maid SE is not involved in this app and does not support it.
 
 Google Sans Flex is used under the SIL Open Font License. Shizuku API is by RikkaApps (MIT).
 

@@ -89,6 +89,6 @@ class Scanner(private val app: Application, private val graph: Graph) {
 
     private companion object {
         /** A fixed script; the user number is its only argument. */
-        const val INSIDE = "for d in /data/user/\"\$1\"/*/cache /data/user/\"\$1\"/*/code_cache; do [ -L \"\$d\" ] || du -k -d 1 \"\$d\" 2>/dev/null; done"
+        const val INSIDE = "for d in /data/user/\"\$1\"/*/cache /data/user/\"\$1\"/*/code_cache; do [ -L \"\$d\" ] || du -a -k -d 1 \"\$d\" 2>/dev/null; done"
     }
 }

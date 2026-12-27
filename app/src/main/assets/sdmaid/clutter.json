@@ -11215,8 +11215,8 @@
   "pkgs": ["com.miui.screenrecorder"],
   "mrks": [{"loc": "SDCARD", "path": "DCIM/ScreenRecorder", "flags": ["keeper", "common"]}]
 }, {
-  "pkgs": ["zFont/Fonts"],
-  "mrks": [{"loc": "SDCARD", "path": "com.pky.mifontinstaller"}]
+  "pkgs": ["com.pky.mifontinstaller"],
+  "mrks": [{"loc": "SDCARD", "path": "zFont/Fonts"}]
 }, {
   "pkgs": ["mp3.player.freemusic"],
   "mrks": [{"loc": "SDCARD", "path": "Free Music", "flags": ["common", "keeper"]}]
@@ -12227,7 +12227,7 @@
   "pkgs": ["com.office.reader.all.docs.viewer"],
   "mrks": [{"loc": "SDCARD", "path": "All Doc Reader", "flags": ["keeper"]}]
 }, {
-  "regexPkgs": ["^(?:com\\.gameloft\\.android\\.*?)$"],
+  "regexPkgs": ["^(?:com\\.gameloft\\.android\\..*)$"],
   "mrks": [
 	{"loc": "SDCARD", "path": ".gameloft"},
 	{"loc": "SDCARD", "path": "gameloft", "flags": ["common"]}

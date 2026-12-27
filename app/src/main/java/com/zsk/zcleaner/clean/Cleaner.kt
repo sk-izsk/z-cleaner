@@ -95,7 +95,7 @@ class Cleaner(private val graph: Graph) {
     }
 
     private suspend fun stillThere(path: String) =
-        File(path).exists() || graph.access.elevated && graph.access.run("ls", "-d", "--", graph.access.map(path)).ok
+        File(path).isFile || graph.access.elevated && graph.access.run("ls", "-d", "--", graph.access.map(path)).ok
 
     /**
      * Android's trim hits every app, so it only runs when every app is picked.
@@ -104,7 +104,7 @@ class Cleaner(private val graph: Graph) {
     private suspend fun clearInside(nodes: List<Node>, all: Boolean, watched: Boolean, notes: MutableList<String>): Map<String, Long> {
         val cleared = HashMap<String, Long>()
         fun check(node: Node) {
-            val now = graph.apps.privateCache(node.pkg!!)
+            val now = graph.apps.privateCache(node.pkg!!) ?: return
             if (now < node.size * 9 / 10) cleared[node.key] = node.size - now
         }
         if (all && graph.access.level.value == Level.ADB) {

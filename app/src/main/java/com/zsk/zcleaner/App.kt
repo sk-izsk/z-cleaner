@@ -55,11 +55,11 @@ class Graph(val app: Application) {
     val cleaner = Cleaner(this)
     val session = Session(this)
 
+    /** Done once root, if chosen, has answered. */
+    val ready = scope.launch { if (store.settings.first().root) access.askRoot() }
+
     init {
-        scope.launch {
-            if (store.settings.first().root) access.askRoot()
-            bin.deleteExpired()
-        }
+        scope.launch { bin.deleteExpired() }
     }
 
     fun roots(): List<File> {

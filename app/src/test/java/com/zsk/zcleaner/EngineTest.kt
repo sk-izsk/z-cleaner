@@ -167,6 +167,42 @@ class EngineTest {
         assertEquals(2, found.first { it.app.name == "Telegram" }.files.size)
     }
 
+    @Test fun leftoversSpareDrawingsInstallFilesAndLiveNeighbours() {
+        val clutter = Clutter("""[{"pkgs":["com.old"],"mrks":[{"loc":"SDCARD","path":"old"}]},{"pkgs":["com.app"],"mrks":[{"loc":"SDCARD","path":"old/shared"}]},
+            {"pkgs":["com.old"],"mrks":[{"loc":"SDCARD","path":"old/saved","flags":["keeper"]}]}]""")
+        val nodes = leftovers(index(file("old/a.dat"), file("old/shared/b.dat"), file("old/saved/c.dat"), dirs = listOf("old", "old/shared", "old/saved")), clutter, installed)
+        assertEquals(listOf("$root/old/a.dat"), nodes.flatMap { it.leaves() }.map { it.key })
+        for (name in listOf("drawing.png", "notes.txt", "app.apk")) {
+            val own = leftovers(index(file("Android/data/com.old/files/$name"), file("Android/data/com.old/files/x.dat")), clutter, installed)
+            assertTrue(name, defaultPicks(listOf(Group(Kind.LEFTOVERS, own))).isEmpty())
+        }
+    }
+
+    @Test fun correctedFolderOwners() {
+        val clutter = Clutter(asset("clutter"))
+        assertNull(clutter.removedOwner(".gameloft", setOf("com.gameloft.android.ANMP.GloftA8HM")))
+        assertNull(clutter.removedOwner("zFont/Fonts", setOf("com.pky.mifontinstaller")))
+        assertNull(clutter.removedOwner("com.pky.mifontinstaller", emptySet()))
+    }
+
+    @Test fun installFilesAreNeverCache() {
+        val rule = CacheRule("x", setOf(Area.SDCARD), emptySet(), listOf("junk/"), emptyList(), emptyList(), emptyList())
+        val found = caches(index(file("junk/a.apk"), file("junk/a.bin")), listOf(rule), emptyList(), Level.NORMAL, false, emptyMap(), 100_000_000)
+        assertEquals(listOf("$root/junk/a.bin"), found.nodes.flatMap { it.leaves() }.map { it.key })
+    }
+
+    @Test fun elevatedRemovalStaysInPlaceAndReportsOnlyWhatIsGone() {
+        val base = Files.createTempDirectory("z").toRealPath().toFile()
+        val outside = Files.createTempDirectory("out").toRealPath().toFile()
+        val odd = File(base, "a \$(id);'b").apply { writeText("x") }
+        val kept = File(outside, "kept").apply { writeText("x") }
+        Files.createSymbolicLink(File(base, "link").toPath(), outside.toPath())
+        val out = ProcessBuilder("sh", "-c", com.zsk.zcleaner.access.Access.REMOVE, "sh", odd.path, "$base/link/kept", "$base/missing/x").start().inputStream.bufferedReader().readText()
+        assertEquals(odd.path + "\n", out)
+        assertFalse(odd.exists())
+        assertTrue(kept.exists())
+    }
+
     @Test fun everyChatAppGetsItsOwnFiles() {
         val found = chats(index(
             file("Pictures/Instagram/a.jpg"), file("DCIM/Snapchat/b.mp4"), file("Pictures/Signal/c.jpg"), file("Download/AyuGram/d.pdf"),

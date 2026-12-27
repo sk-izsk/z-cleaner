@@ -68,9 +68,10 @@ class Apps(private val context: Context, private val access: Access) {
         null // the app was removed a moment ago, or its storage is not ready
     }
 
-    fun privateCache(pkg: String): Long = stats(pkg)?.let {
+    /** Null when it cannot be measured. */
+    fun privateCache(pkg: String): Long? = stats(pkg)?.let {
         (it.cacheBytes - if (Build.VERSION.SDK_INT >= 31) it.externalCacheBytes else 0).coerceAtLeast(0)
-    } ?: 0
+    }
 
     fun sharedCaches(): Long = if (Build.VERSION.SDK_INT < 31) 0
     else pm.getInstalledApplications(0).sumOf { stats(it.packageName)?.externalCacheBytes ?: 0 }

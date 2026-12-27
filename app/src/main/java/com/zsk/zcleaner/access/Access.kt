@@ -101,13 +101,11 @@ class Access(private val context: Context) {
     fun map(path: String) =
         if (level.value == Level.ROOT) path.replaceFirst(Regex("^/storage/emulated/(\\d+)"), "/data/media/$1") else path
 
-    private fun unmap(path: String) =
-        if (level.value == Level.ROOT) path.replaceFirst(Regex("^/data/media/(\\d+)"), "/storage/emulated/$1") else path
-
     suspend fun files(dir: String): List<FileEntry> {
         val real = map(dir)
         val out = run("find", real, "-type", "f", "-exec", "stat", "-c", "%s %Y %n", "{}", "+", timeout = 180)
-        return Index.parseStat(out.text, real).map { FileEntry(unmap(it.path), it.size, it.time) }
+        // Not asked from the level again: that can change while the command runs.
+        return Index.parseStat(out.text, real).map { FileEntry(dir + it.path.removePrefix(real), it.size, it.time) }
     }
 
     /** Returns the paths that are really gone. */
@@ -115,11 +113,19 @@ class Access(private val context: Context) {
         val gone = HashSet<String>()
         for (batch in paths.chunked(200)) {
             val real = batch.associateBy(::map)
-            run("rm", "-rf", "--", *real.keys.toTypedArray())
-            val left = run("ls", "-d", "--", *real.keys.toTypedArray()).text.lines().toSet()
-            real.forEach { (r, path) -> if (r !in left) gone += path }
+            run("sh", "-c", REMOVE, "sh", *real.keys.toTypedArray()).text.lines().mapNotNullTo(gone) { real[it] }
         }
-        return if (elevated) gone else emptySet()
+        return gone
+    }
+
+    companion object {
+        /**
+         * A fixed script; the paths are its arguments. Skips a path when a folder on the way is a link, since an app
+         * could point its cache somewhere else, and prints only what is surely gone. /data/user/0 is Android's own link.
+         */
+        const val REMOVE = "for p; do d=\"\${p%/*}\"; [ -x \"\$d\" ] || continue; ok=1; " +
+            "while [ -n \"\$d\" ]; do [ -L \"\$d\" ] && [ \"\$d\" != /data/user/0 ] && ok=0; d=\"\${d%/*}\"; done; " +
+            "[ \$ok = 1 ] && rm -rf -- \"\$p\" && [ ! -e \"\$p\" ] && [ ! -L \"\$p\" ] && printf '%s\\n' \"\$p\"; done"
     }
 
     private suspend fun shizuku(args: List<String>, timeout: Int): Out = withContext(Dispatchers.IO) {

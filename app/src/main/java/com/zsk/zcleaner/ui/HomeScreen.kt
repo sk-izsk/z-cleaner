@@ -124,7 +124,9 @@ fun rememberClean(graph: Graph, only: Kind? = null): () -> Unit {
         }
     }
     return {
-        if (Build.VERSION.SDK_INT >= 30 && SHARED_ALL in graph.session.picked.value && graph.sandbox == null) scope.launch {
+        if (Build.VERSION.SDK_INT >= 30 && SHARED_ALL in graph.session.picked.value && graph.sandbox == null &&
+            graph.settings.value?.never.orEmpty().none { it.startsWith("pkg:") }
+        ) scope.launch {
             before = withContext(Dispatchers.IO) { graph.apps.sharedCaches() }
             runCatching { prompt.launch(Intent(StorageManager.ACTION_CLEAR_APP_CACHE)) }.onFailure { graph.session.clean(0, only) }
         } else graph.session.clean(0, only)

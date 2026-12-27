@@ -154,7 +154,11 @@ fun BinScreen(graph: Graph, nav: Nav) {
                             Text("${bytes(item.size)}, $left days left", color = c.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                         }
                         RoundButton(Icons.undo, "Put back ${item.path.substringAfterLast('/')}") {
-                            scope.launch { snack.showSnackbar(if (graph.bin.restore(item)) "Put back" else "Could not put it back. It is still in the bin.") }
+                            scope.launch {
+                                val back = graph.bin.restore(item)
+                                if (back) graph.session.start(quiet = true)
+                                snack.showSnackbar(if (back) "Put back" else "Could not put it back. It is still in the bin.")
+                            }
                         }
                     }
                 }

@@ -60,6 +60,7 @@ private val icons = LruCache<String, ImageBitmap>(200)
 fun AppIcon(pkg: String, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val icon by produceState(icons.get(pkg), pkg) {
+        value = icons.get(pkg)
         if (value == null) value = withContext(Dispatchers.IO) {
             runCatching { context.packageManager.getApplicationIcon(pkg).toBitmap(96, 96).asImageBitmap().also { icons.put(pkg, it) } }.getOrNull()
         }

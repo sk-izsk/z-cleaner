@@ -49,8 +49,8 @@ class Bin(private val context: Context, private val dao: BinDao, private val acc
     suspend fun move(path: String, size: Long): Boolean = withContext(Dispatchers.IO) {
         val root = roots().first { path.startsWith("$it/") }
         val dir = File(root, BIN_DIR)
-        dir.mkdirs()
-        File(dir, ".nomedia").createNewFile()
+        if (!dir.isDirectory && !dir.mkdirs()) return@withContext false
+        runCatching { File(dir, ".nomedia").createNewFile() }
         val target = File(dir, UUID.randomUUID().toString() + "." + File(path).extension)
         // Recorded first: if the app dies halfway, the file is still listed and can be put back.
         val item = Binned(target.path, path, size, System.currentTimeMillis())
@@ -79,10 +79,9 @@ class Bin(private val context: Context, private val dao: BinDao, private val acc
         items.sumOf { item ->
             val file = File(item.binPath)
             val inBin = file.parentFile?.name == BIN_DIR && file.parentFile?.parent in roots()
-            if (inBin && (file.delete() || !file.exists())) {
-                dao.forget(item.binPath)
-                item.size
-            } else 0L
+            val deleted = inBin && file.delete()
+            if (deleted || inBin && !file.exists()) dao.forget(item.binPath)
+            if (deleted) item.size else 0L
         }
     }
 

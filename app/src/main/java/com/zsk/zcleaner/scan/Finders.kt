@@ -7,13 +7,17 @@ private const val DAY = 86_400_000L
 fun leftovers(index: Index, clutter: Clutter, installed: Set<String>): List<Node> {
     val found = ArrayList<Node>()
     fun add(dir: String, owner: String) {
-        val files = index.under(dir)
+        // A folder inside may belong to an app that is still here, or be one people keep files in.
+        val others = index.dirs.filter {
+            it.startsWith("$dir/") && index.rel(it).let { rel -> Safety.isProtected(rel) || clutter.claims(rel).isNotEmpty() && clutter.removedOwner(rel, installed) == null }
+        }
+        val files = index.under(dir).filter { file -> others.none { file.path.startsWith("$it/") } }
         if (files.isEmpty()) return
         // A removed app's folder can still hold someone's own photos or documents.
-        val personal = files.any { Type.of(it) != Type.OTHER && it.ext != "png" && it.ext != "txt" }
+        val personal = files.any { Type.of(it) != Type.OTHER || it.ext == "apk" }
         found += Node(
             dir, dir.substringAfterLast('/'), children = files.map { it.node(tick = !personal) },
-            detail = if (personal) "$owner, has media or documents" else owner,
+            detail = if (personal) "$owner, has media, documents or install files" else owner,
         )
     }
     var last = "\u0000"

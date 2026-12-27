@@ -301,6 +301,7 @@ fun Thumb(entry: FileEntry, modifier: Modifier = Modifier, px: Int = 256) {
     val type = Type.of(entry)
     val key = "${entry.path}:${entry.time}:$px"
     val picture by produceState(thumbs.get(key), key) {
+        value = thumbs.get(key) // the old picture would stay when the file changes
         if (value == null && (type == Type.PHOTO || type == Type.VIDEO)) value = withContext(Dispatchers.IO) {
             try {
                 when {

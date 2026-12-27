@@ -4,6 +4,8 @@ import android.app.PendingIntent
 import android.os.Build
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
+import androidx.work.WorkManager
+import androidx.work.await
 import com.zsk.zcleaner.graph
 import com.zsk.zcleaner.ui.bytes
 import kotlinx.coroutines.CoroutineScope
@@ -46,8 +48,12 @@ class CleanTile : ZTile() {
 
     override fun onClick() {
         if (!graph.hasFiles) return open(null)
-        quickClean(this)
         show("Cleaning", active = true)
+        scope.launch {
+            quickClean(this@CleanTile).await()
+            WorkManager.getInstance(this@CleanTile).getWorkInfosForUniqueWorkFlow("quick").first { all -> all.all { it.state.isFinished } }
+            onStartListening()
+        }
     }
 }
 

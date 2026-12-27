@@ -47,6 +47,7 @@ import androidx.compose.ui.unit.dp
 import com.zsk.zcleaner.Graph
 import com.zsk.zcleaner.Settings
 import com.zsk.zcleaner.scan.DupeSet
+import com.zsk.zcleaner.scan.Index
 import com.zsk.zcleaner.scan.Kind
 import com.zsk.zcleaner.scan.Match
 import com.zsk.zcleaner.scan.isNever
@@ -61,6 +62,7 @@ fun DuplicatesScreen(graph: Graph, nav: Nav, settings: Settings) {
     val c = MaterialTheme.colorScheme
     var match by rememberSaveable { mutableStateOf(Match.EXACT) }
     var alike by remember { mutableStateOf<List<DupeSet>?>(null) }
+    var alikeOf by remember { mutableStateOf<Index?>(null) }
     var progress by remember { mutableStateOf(0 to 0) }
     var skipped by remember { mutableStateOf(emptySet<String>()) }
     var gone by remember { mutableStateOf(emptySet<String>()) }
@@ -68,15 +70,18 @@ fun DuplicatesScreen(graph: Graph, nav: Nav, settings: Settings) {
     var merging by remember { mutableStateOf(false) }
     var askAll by remember { mutableStateOf(false) }
 
-    LaunchedEffect(match, scan == null) {
-        if (match != Match.EXACT && alike == null && scan != null) alike = graph.duplicates.alike(scan.index) { done, all -> progress = done to all }
+    LaunchedEffect(match, scan?.index) {
+        if (match == Match.EXACT || scan == null || alikeOf === scan.index) return@LaunchedEffect
+        alike = graph.duplicates.alike(scan.index) { done, all -> progress = done to all }
+        alikeOf = scan.index
+        gone = emptySet()
     }
     val sets = remember(scan, alike, match, gone, settings.never) {
         val all = if (match == Match.EXACT) scan?.copies else alike?.filter { set ->
             // Groups that are only exact copies already have their own tab.
             set.match == match && scan?.copies.orEmpty().none { exact -> set.files.all { f -> exact.files.any { it.entry.path == f.entry.path } } }
         }
-        all?.map { set -> DupeSet(set.files.filter { it.entry.path !in gone && !isNever(settings.never, it.entry.path) }, set.match) }?.filter { it.files.size > 1 }
+        all?.map { set -> DupeSet(set.files.filter { (match == Match.EXACT || it.entry.path !in gone) && !isNever(settings.never, it.entry.path) }, set.match) }?.filter { it.files.size > 1 }
     }
     val left = sets?.filter { it.key !in skipped }.orEmpty()
     fun kept(set: DupeSet) = keep[set.key]?.takeIf { k -> set.files.any { it.entry.path == k } } ?: set.files.first().entry.path
@@ -116,7 +121,7 @@ fun DuplicatesScreen(graph: Graph, nav: Nav, settings: Settings) {
                             current.key, transitionSpec = { slideInHorizontally { it / 2 } + fadeIn() togetherWith slideOutHorizontally { -it / 2 } + fadeOut() }, label = "group",
                         ) { key ->
                             val set = left.firstOrNull { it.key == key } ?: return@AnimatedContent
-                            SetCard(set, kept(set), merging, scan!!.index::rel) { keep = keep + (set.key to it) }
+                            SetCard(set, kept(set), merging, scan!!.index::rel) { if (!merging) keep = keep + (set.key to it) }
                         }
                         Text("Tap a copy to keep that one instead. Hold to preview.", Modifier.align(Alignment.CenterHorizontally), color = c.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
