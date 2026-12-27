@@ -13,7 +13,7 @@ A storage cleaner for Android 8 and newer. It works on a normal phone, does more
 ## What it does
 
 - **Scan and clean** app caches, folders left by removed apps, install files, logs and empty folders
-- **Chats**: photos, videos, voice notes and documents from WhatsApp, WhatsApp Business, Telegram, Messenger, Viber and WeChat
+- **Chats**: photos, videos, voice notes and documents from WhatsApp, WhatsApp Business, Telegram, Messenger, Viber and WeChat, plus what Instagram, Snapchat, Signal, Discord and Slack saved to the phone. Filter by app, type, age and size
 - **Duplicates**: exact, close and similar photos across the gallery and chat folders
 - **Memory**: see what is idle and close it (ADB or root)
 - **Apps**: size, last used, uninstall, freeze
@@ -40,7 +40,7 @@ Open any list as deep as single files and choose what goes. "Never clean" on an 
 | Close and freeze apps | No | Yes | Yes |
 | System crash reports | No | No | Yes |
 
-ADB works through [Shizuku](https://shizuku.rikka.app), which has to be started again after each restart. **Root, auto-tap and the Shizuku connection have not been tested on a phone yet.** [PLAN.md](PLAN.md) lists what has.
+ADB works through [Shizuku](https://shizuku.rikka.app), which has to be started again after each restart. **Root, auto-tap and clearing the private caches of all apps together have not been tested on a phone yet.** [PLAN.md](PLAN.md) lists what has.
 
 ## Build
 
@@ -50,7 +50,7 @@ Needs JDK 17 or newer and the Android SDK (platform 37).
 JAVA_HOME=/path/to/jdk ANDROID_HOME=/path/to/sdk ./scripts/build-apk.sh :app:testDebugUnitTest
 ```
 
-The APK lands in `dist/z-cleaner-debug.apk`. For a signed release, add a `keystore.properties` with `storeFile`, `storePassword`, `keyAlias` and `keyPassword`, then run the script with `:app:assembleRelease`. Git ignores that file and every keystore.
+The APK lands in `dist/z-cleaner-debug.apk`. For a signed release, add a `keystore.properties` with `storeFile`, `storePassword`, `keyAlias` and `keyPassword`, then run `./scripts/build-release.sh`. Git ignores that file and every keystore. Keep a backup of both: updates must use the same key.
 
 To try the debug app without risking real files, point it at a folder that stands in for shared storage. It stays set until you pass `off`.
 

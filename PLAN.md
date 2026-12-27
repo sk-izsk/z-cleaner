@@ -137,13 +137,13 @@ Tested on a vivo I2401 with Android 17, not rooted.
 | Scan of real storage | Tested, read only |
 | Themes, 150% text, landscape, widgets, Clean tile | Tested on the phone |
 | Single ADB commands (close, freeze, list, delete) | Tested from a computer |
-| The same commands through Shizuku inside the app | Not tested, Shizuku was not installed |
+| Shizuku inside the app: scan, delete one cache, close, freeze, chat files in `Android/data` | Tested on the phone with a dummy app and dummy files |
 | Android's cache prompt and cache trim | Not run, they clear every app |
 | Auto-tap | Not tested, needs accessibility access |
 | Root | Not tested, no rooted phone |
 
 ## Before a public release
 
-- Create a release key and `keystore.properties` (see README)
+- Back up the release key and `keystore.properties` (see README)
 - Google is rolling out developer verification for apps installed outside Play, worldwide in 2027. Register once as a developer, or install over ADB
 - Google Play is not a goal. Its rules for all-files and accessibility access are strict, and approval is not certain

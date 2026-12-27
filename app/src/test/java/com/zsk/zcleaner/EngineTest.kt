@@ -132,6 +132,18 @@ class EngineTest {
         assertEquals(0, at(Level.NORMAL, tap = true).locked)
     }
 
+    @Test fun overAdbInnerCachesGoTogetherOrStay() {
+        fun app(n: String) = Node(n, n, children = listOf(Node("$PRIVATE$n", "Inside", 10), Node("/$n", "f", 1)))
+        val root = Node("r", "", children = listOf(app("a"), app("b")))
+        val all = root.set(emptySet(), true)
+        val some = root.children[0].set(all, false)
+        assertEquals(0, stuck(root, all, emptySet(), Level.ADB, false))
+        assertEquals(10, stuck(root, some, emptySet(), Level.ADB, false))
+        assertEquals(20, stuck(root, all, setOf("pkg:x"), Level.ADB, false))
+        assertEquals(0, stuck(root, some, emptySet(), Level.ADB, true))
+        assertEquals(0, stuck(root, some, emptySet(), Level.ROOT, false))
+    }
+
     @Test fun logsLeaveDocumentsAlone() {
         val keys = logs(index(file("DCIM/.thumbnails/1.jpg"), file("app/a.log"), file("Documents/a.log"), file("LOST.DIR/1.tmp"), file("Download/x.tmp"), dirs = listOf("app", "empty", "empty/in", "DCIM", "Android", "Android/data")))
             .flatMap { it.leaves() }.map { it.key }
@@ -153,6 +165,14 @@ class EngineTest {
         assertEquals(1, whatsapp.count { it.sent })
         assertEquals(Type.DOCUMENT, whatsapp.first { it.entry.name == "d.jpg" }.type)
         assertEquals(2, found.first { it.app.name == "Telegram" }.files.size)
+    }
+
+    @Test fun everyChatAppGetsItsOwnFiles() {
+        val found = chats(index(
+            file("Pictures/Instagram/a.jpg"), file("DCIM/Snapchat/b.mp4"), file("Pictures/Signal/c.jpg"), file("Download/AyuGram/d.pdf"),
+            file("Pictures/InstagramLayouts/x.jpg"), file("Android/data/com.instagram.android/files/x.db"),
+        ))
+        assertEquals(setOf("Instagram" to 1, "Snapchat" to 1, "Signal" to 1, "Telegram" to 1), found.map { it.app.name to it.files.size }.toSet())
     }
 
     @Test fun theOriginalIsKeptAndNeverOffered() {
