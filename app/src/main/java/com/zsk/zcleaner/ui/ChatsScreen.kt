@@ -24,6 +24,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
@@ -54,6 +55,9 @@ import com.zsk.zcleaner.scan.Type
 import com.zsk.zcleaner.scan.isNever
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+
+@Composable
+fun Snack(state: SnackbarHostState, modifier: Modifier) = SnackbarHost(state, modifier) { Snackbar(it, shape = RoundedCornerShape(20.dp)) }
 
 /** Says where the files went and offers the way back. */
 suspend fun SnackbarHostState.binned(graph: Graph, gone: Set<String>, size: Long) {
@@ -145,7 +149,7 @@ fun ChatsScreen(graph: Graph, nav: Nav, settings: Settings) {
                 }
             }
         }
-        SnackbarHost(snack, Modifier.align(Alignment.BottomCenter).padding(bottom = 110.dp))
+        Snack(snack, Modifier.align(Alignment.BottomCenter).padding(bottom = 110.dp))
     }
 }
 

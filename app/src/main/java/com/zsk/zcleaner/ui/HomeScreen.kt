@@ -13,6 +13,7 @@ import android.provider.Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION
 import android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION
 import android.provider.Settings.ACTION_USAGE_ACCESS_SETTINGS
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.animateColorAsState
@@ -24,6 +25,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
@@ -55,6 +57,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
@@ -75,7 +78,9 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.zsk.zcleaner.Graph
 import com.zsk.zcleaner.Phase
@@ -176,6 +181,15 @@ private fun CleanScreen(graph: Graph, nav: Nav, settings: Settings, phase: Phase
     }
     LaunchedEffect(phase is Phase.Done) { if (phase is Phase.Done) haptics.performHapticFeedback(HapticFeedbackType.Confirm) }
 
+    val activity = LocalActivity.current
+    val dark = isDark(settings)
+    DisposableEffect(phase is Phase.Done, dark) {
+        // The mint result page is bright in every theme, so the clock needs dark ink there.
+        val bars = activity?.window?.let { WindowCompat.getInsetsController(it, it.decorView) }
+        if (dark && phase is Phase.Done) bars?.isAppearanceLightStatusBars = true
+        onDispose { if (dark) bars?.isAppearanceLightStatusBars = false }
+    }
+
     val full = phase is Phase.Scanning || phase is Phase.Cleaning || phase is Phase.Done
     val done = phase is Phase.Done
     BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -191,7 +205,7 @@ private fun CleanScreen(graph: Graph, nav: Nav, settings: Settings, phase: Phase
             else -> (bodyHeight - 372.dp).coerceIn(190.dp, 340.dp)
         }
         val cardWidth = if (full) maxWidth else if (wide) maxWidth / 2 - 24.dp else maxWidth - 32.dp
-        val move = MaterialTheme.motionScheme.slowSpatialSpec<androidx.compose.ui.unit.Dp>()
+        val move = MaterialTheme.motionScheme.slowSpatialSpec<Dp>()
         val x by animateDpAsState(if (full) 0.dp else 16.dp, move, label = "x")
         val y by animateDpAsState(if (full) 0.dp else bodyTop, move, label = "y")
         val w by animateDpAsState(cardWidth, move, label = "w")
@@ -214,10 +228,13 @@ private fun CleanScreen(graph: Graph, nav: Nav, settings: Settings, phase: Phase
             is Phase.Cleaning -> groups.map { g -> if (g.kind < phase.kind) 0f else bump(g.root.pickedSize(picked)) }
             is Phase.Done -> List(6) { 0f }
         }
-        val side = if (phase == Phase.Found && !wide) 190.dp else minOf(w, if (full) h * .6f else h)
+        // On a wide screen the full page puts the shape on the left half and the words on the right.
+        val centerX = if (!full) cardWidth / 2 else if (wide) maxWidth / 4 else maxWidth / 2
+        val centerY = if (!full) cardHeight / 2 else maxHeight * if (wide) .5f else .4f
+        val side = if (phase == Phase.Found) minOf(190.dp, cardHeight) else if (full && wide) minOf(maxWidth / 2, maxHeight) else minOf(w, if (full) h * .6f else h)
         val blobSize by animateDpAsState(side, move, label = "blob")
-        val blobX by animateDpAsState(if (phase == Phase.Found && !wide) 100.dp else cardWidth / 2, move, label = "blobX")
-        val blobY by animateDpAsState(if (full) maxHeight * .4f else cardHeight / 2, move, label = "blobY")
+        val blobX by animateDpAsState(if (phase == Phase.Found) 100.dp else centerX, move, label = "blobX")
+        val blobY by animateDpAsState(centerY, move, label = "blobY")
         Box(Modifier.offset(x + blobX - blobSize / 2, y + blobY - blobSize / 2).size(blobSize.coerceAtLeast(0.dp))) {
             Clutter(bumps, blob, phase is Phase.Scanning || phase is Phase.Cleaning, Modifier.fillMaxSize(), if (phase == Phase.Found) .34f else .32f)
         }
@@ -239,18 +256,17 @@ private fun CleanScreen(graph: Graph, nav: Nav, settings: Settings, phase: Phase
                 bytes(phase.sizes.values.sum()), "found so far",
                 phase.sizes.keys.lastOrNull()?.let { "Checked ${it.title.lowercase()}" } ?: "Reading ${"%,d".format(phase.files)} files",
                 (phase.files.toFloat() / phase.expected.coerceAtLeast(20_000)).coerceAtMost(1f) * .7f + phase.sizes.size * .05f,
-                Modifier.fillMaxSize().padding(insets),
+                centerX, centerY, wide, insets,
             ) { graph.session.stop() }
             is Phase.Cleaning -> Busy(
                 bytes(phase.freed), "back so far", phase.kind.title,
                 if (phase.total == 0L) 1f else (phase.freed.toFloat() / phase.total).coerceIn(0f, 1f),
-                Modifier.fillMaxSize().padding(insets),
+                centerX, centerY, wide, insets,
             ) { graph.session.stop() }
             Phase.Found -> {
                 val sum = groups.sumOf { it.root.pickedSize(picked) }
                 Column(
-                    if (wide) Modifier.offset(16.dp, bodyTop).size(cardWidth, cardHeight).padding(20.dp)
-                    else Modifier.offset(204.dp, bodyTop).size((cardWidth - 200.dp).coerceAtLeast(0.dp), cardHeight),
+                    Modifier.offset(204.dp, bodyTop).size((cardWidth - 200.dp).coerceAtLeast(0.dp), cardHeight),
                     Arrangement.Center,
                 ) {
                     Text(bytes(sum), color = c.onPrimaryContainer, style = MaterialTheme.typography.headlineLarge)
@@ -266,7 +282,7 @@ private fun CleanScreen(graph: Graph, nav: Nav, settings: Settings, phase: Phase
                     enabled = groups.any { it.root.leaves().any { n -> n.key in picked } }, onClick = clean,
                 )
             }
-            is Phase.Done -> DoneBody(phase, Modifier.fillMaxSize().padding(insets), maxHeight * .4f - top) { graph.session.home() }
+            is Phase.Done -> DoneBody(phase, centerX, centerY, wide, insets) { graph.session.home() }
         }
     }
 }
@@ -321,16 +337,20 @@ private fun HomeTools(graph: Graph, nav: Nav, scan: Scan?, visits: Int, modifier
     }
 }
 
+/** Where the words of a full page stand: under the shape, or beside it. */
+private fun BoxWithConstraintsScope.words(wide: Boolean, insets: PaddingValues) = Modifier
+    .align(if (wide) Alignment.CenterEnd else Alignment.BottomCenter).widthIn(max = if (wide) maxWidth / 2 else 560.dp).padding(insets).padding(32.dp, 24.dp)
+
 @Composable
-private fun Busy(amount: String, unit: String, line: String, progress: Float, modifier: Modifier, onStop: () -> Unit) {
+private fun Busy(amount: String, unit: String, line: String, progress: Float, x: Dp, y: Dp, wide: Boolean, insets: PaddingValues, onStop: () -> Unit) {
     val c = MaterialTheme.colorScheme
     val shown by animateFloatAsState(progress, spring(stiffness = 80f), label = "progress")
-    BoxWithConstraints(modifier) {
-        Column(Modifier.fillMaxWidth().offset(y = maxHeight * .4f - 60.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        Column(Modifier.offset(x - 140.dp, y - 60.dp).size(280.dp, 120.dp), Arrangement.Center, Alignment.CenterHorizontally) {
             Text(amount, color = c.onPrimary, style = MaterialTheme.typography.displaySmall)
             Text(unit, color = c.onPrimary, style = MaterialTheme.typography.titleMedium)
         }
-        Column(Modifier.align(Alignment.BottomCenter).widthIn(max = 560.dp).padding(32.dp, 24.dp), Arrangement.spacedBy(20.dp)) {
+        Column(words(wide, insets), Arrangement.spacedBy(20.dp)) {
             Text(line, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = c.onPrimaryContainer, style = MaterialTheme.typography.titleLarge)
             LinearWavyProgressIndicator({ shown.coerceIn(0f, 1f) }, Modifier.fillMaxWidth(), color = c.primary, trackColor = c.onPrimaryContainer.copy(alpha = .25f))
             BigButton("Stop", color = c.background, ink = c.onBackground, onClick = onStop)
@@ -388,25 +408,25 @@ private fun FoundList(graph: Graph, nav: Nav, scan: Scan?, picked: Set<String>, 
 private fun note(group: Group, scan: Scan): String {
     val n = group.nodes.size
     return when (group.kind) {
-        Kind.CACHES -> if (n == 1) "1 app" else "$n apps"
+        Kind.CACHES -> if (group.nodes.any { it.key == SHARED_ALL }) "All apps, Android asks first" else if (n == 1) "1 app" else "$n apps"
         Kind.LEFTOVERS -> if (n == 1) "1 folder" else "$n folders"
         Kind.APKS -> "$n ${if (n == 1) "file" else "files"}, go to the bin"
-        Kind.LOGS -> "${group.root.leaves().count()} items"
+        Kind.LOGS -> group.root.leaves().count().let { if (it == 1) "1 item" else "$it items" }
         Kind.CHATS -> "Older than 6 months"
         else -> "${scan.copies.sumOf { it.files.size - 1 }} copies"
     }
 }
 
 @Composable
-private fun DoneBody(phase: Phase.Done, modifier: Modifier, center: androidx.compose.ui.unit.Dp, onDone: () -> Unit) {
+private fun DoneBody(phase: Phase.Done, x: Dp, y: Dp, wide: Boolean, insets: PaddingValues, onDone: () -> Unit) {
     val c = MaterialTheme.colorScheme
     val r = phase.result
     val pop = remember { androidx.compose.animation.core.Animatable(.4f) }
     LaunchedEffect(Unit) { pop.animateTo(1f, spring(.4f, 300f)) }
     val free = remember { StatFs(Environment.getDataDirectory().path).availableBytes }
-    BoxWithConstraints(modifier) {
-        Icon(Icons.check, null, Modifier.align(Alignment.TopCenter).offset(y = center - 48.dp).size(96.dp).scale(pop.value), c.tertiary)
-        Column(Modifier.align(Alignment.BottomCenter).widthIn(max = 560.dp).verticalScroll(rememberScrollState()).padding(32.dp, 24.dp), Arrangement.spacedBy(10.dp)) {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        Icon(Icons.check, null, Modifier.offset(x - 48.dp, y - 48.dp).size(96.dp).scale(pop.value), c.tertiary)
+        Column(words(wide, insets).verticalScroll(rememberScrollState()), Arrangement.spacedBy(10.dp)) {
             Text(
                 if (r.freed > 0) "${bytes(r.freed)} back" else if (r.binned > 0) "In the bin" else "Nothing removed",
                 Modifier.semantics { liveRegion = LiveRegionMode.Assertive }, color = c.onTertiary, style = MaterialTheme.typography.displayMedium,

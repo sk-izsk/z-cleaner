@@ -7,7 +7,9 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
@@ -68,13 +70,14 @@ class MainActivity : ComponentActivity() {
             val settings by graph.settings.collectAsStateWithLifecycle()
             val s = settings ?: return@setContent
             val dark = isDark(s)
-            LaunchedEffect(dark) {
+            DisposableEffect(dark) {
                 val clear = android.graphics.Color.TRANSPARENT
                 val bars = if (dark) SystemBarStyle.dark(clear) else SystemBarStyle.light(clear, clear)
                 enableEdgeToEdge(bars, bars)
+                onDispose {}
             }
             ZTheme(s) {
-                NavDisplay(nav.stack, onBack = nav::back, entryProvider = entryProvider {
+                Surface(color = MaterialTheme.colorScheme.background) { NavDisplay(nav.stack, onBack = nav::back, entryProvider = entryProvider {
                     entry<Screen.Home> { HomeScreen(graph, nav, s, visits.intValue) }
                     entry<Screen.Choose> { ChooseScreen(graph, nav, it.kind) }
                     entry<Screen.Caches> { CachesScreen(graph, nav, visits.intValue) }
@@ -84,7 +87,7 @@ class MainActivity : ComponentActivity() {
                     entry<Screen.Access> { AccessScreen(graph, nav, visits.intValue) }
                     entry<Screen.Settings> { SettingsScreen(graph, nav, s) }
                     entry<Screen.Bin> { BinScreen(graph, nav) }
-                })
+                }) }
             }
         }
     }
@@ -101,7 +104,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun read(intent: Intent) {
-        if (BuildConfig.DEBUG) intent.getStringExtra("sandbox")?.let { graph.sandbox = File(it) }
+        if (BuildConfig.DEBUG) intent.getStringExtra("sandbox")?.let { path -> graph.sandbox = path.takeIf { it != "off" }?.let(::File) }
         nav.open(intent.getStringExtra("open"))
     }
 }

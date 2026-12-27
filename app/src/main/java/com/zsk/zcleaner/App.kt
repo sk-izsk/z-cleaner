@@ -41,8 +41,12 @@ class Graph(val app: Application) {
     val access = Access(app)
     val apps = Apps(app, access)
 
-    /** Debug builds only: a folder that stands in for shared storage, so tests never see real files. */
-    var sandbox: File? = null
+    /** Debug builds only: a folder that stands in for shared storage, so tests never see real files. It outlives a restart. */
+    var sandbox: File? = if (BuildConfig.DEBUG) File(app.filesDir, "sandbox").takeIf { it.exists() }?.let { File(it.readText()) } else null
+        set(folder) {
+            File(app.filesDir, "sandbox").run { if (folder == null) delete() else writeText(folder.path) }
+            field = folder
+        }
 
     private val db = Room.databaseBuilder(app, Db::class.java, "z.db").build()
     val bin = Bin(app, db.bin(), access) { roots().map { it.path } }

@@ -36,9 +36,9 @@ fun logs(index: Index): List<Node> {
     val junk = index.files.filter {
         val rel = index.rel(it.path)
         if (rel.startsWith("Android/", true)) return@filter false
-        val own = rel.startsWith("Documents/", true) || rel.startsWith("Download/", true)
-        it.name.lowercase() in junkNames || rel.startsWith("LOST.DIR/", true) ||
-            !own && it.ext in setOf("log", "tmp", "trace", "hprof")
+        // LOST.DIR holds what Android rescued from a broken card: possibly the only copy.
+        val own = listOf("Documents/", "Download/", "LOST.DIR/").any { d -> rel.startsWith(d, true) }
+        it.name.lowercase() in junkNames || !own && it.ext in setOf("log", "tmp", "trace", "hprof")
     }
     // The gallery makes these again when it needs them.
     val thumbs = index.files.filter { "/.thumbnails/" in it.path && !it.name.startsWith(".") && "/Android/" !in it.path }
@@ -70,8 +70,8 @@ class ChatApp(val name: String, val pkgs: List<String>, private val folders: Reg
 
         // WhatsApp, Telegram, Viber and WeChat paths come from SD Maid SE (GPL-3.0).
         val all = listOf(
-            ChatApp("WhatsApp", listOf("com.whatsapp"), rx("(?:Android/media/com\\.whatsapp/)?WhatsApp/Media/WhatsApp (?:Images|Video|Animated Gifs|Audio|Documents|Voice Notes|Video Notes)")),
-            ChatApp("WhatsApp Business", listOf("com.whatsapp.w4b"), rx("(?:Android/media/com\\.whatsapp\\.w4b/)?WhatsApp Business/Media/WhatsApp Business (?:Images|Video|Animated Gifs|Audio|Documents|Voice Notes|Video Notes)")),
+            ChatApp("WhatsApp", listOf("com.whatsapp"), rx("(?:Android/media/com\\.whatsapp/)?WhatsApp/(?:accounts/\\d+/)?Media/WhatsApp (?:Images|Video|Animated Gifs|Audio|Documents|Voice Notes|Video Notes)")),
+            ChatApp("WhatsApp Business", listOf("com.whatsapp.w4b"), rx("(?:Android/media/com\\.whatsapp\\.w4b/)?WhatsApp Business/(?:accounts/\\d+/)?Media/WhatsApp Business (?:Images|Video|Animated Gifs|Audio|Documents|Voice Notes|Video Notes)")),
             ChatApp("Telegram", listOf("org.telegram.messenger", "org.telegram.messenger.web", "org.telegram.plus", "org.thunderdog.challegram"), rx("Telegram/Telegram (?:Audio|Documents|Images|Video|Stories|Files)|(?:Pictures|Movies|Music|Download)/Telegram|Android/(?:data|media)/org\\.(?:telegram|thunderdog)\\.[\\w.]+/(?:files/)?(?:Telegram/Telegram (?:Audio|Documents|Images|Video|Stories|Files)|documents|music|videos|video_notes|animations|voice|photos|stories)")),
             ChatApp("Messenger", listOf("com.facebook.orca"), rx("(?:Pictures|Movies|DCIM)/Messenger")),
             ChatApp("Viber", listOf("com.viber.voip"), rx("viber/media/[^/]+|(?:Pictures|Movies)/Viber|Android/data/com\\.viber\\.voip/files/\\.(?:converted_gifs|converted_videos|import|image|video|gif|ptt|vptt)")),

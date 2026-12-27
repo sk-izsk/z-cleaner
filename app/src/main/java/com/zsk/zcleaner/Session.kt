@@ -63,7 +63,9 @@ class Session(private val graph: Graph) {
             },
         )
         scan.value = found
-        picked.value = defaultPicks(found.groups)
+        // Android's own prompt asks before the shared caches go, so they can start ticked.
+        val shared = found.groups.flatMap { it.root.leaves() }.filter { it.key == SHARED_ALL }.map { it.key }
+        picked.value = defaultPicks(found.groups) + shared
         remember(found)
         found
     }

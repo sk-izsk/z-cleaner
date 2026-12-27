@@ -22,7 +22,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -73,7 +72,10 @@ fun DuplicatesScreen(graph: Graph, nav: Nav, settings: Settings) {
         if (match != Match.EXACT && alike == null && scan != null) alike = graph.duplicates.alike(scan.index) { done, all -> progress = done to all }
     }
     val sets = remember(scan, alike, match, gone, settings.never) {
-        val all = if (match == Match.EXACT) scan?.copies else alike?.filter { it.match == match }
+        val all = if (match == Match.EXACT) scan?.copies else alike?.filter { set ->
+            // Groups that are only exact copies already have their own tab.
+            set.match == match && scan?.copies.orEmpty().none { exact -> set.files.all { f -> exact.files.any { it.entry.path == f.entry.path } } }
+        }
         all?.map { set -> DupeSet(set.files.filter { it.entry.path !in gone && !isNever(settings.never, it.entry.path) }, set.match) }?.filter { it.files.size > 1 }
     }
     val left = sets?.filter { it.key !in skipped }.orEmpty()
@@ -126,7 +128,7 @@ fun DuplicatesScreen(graph: Graph, nav: Nav, settings: Settings) {
                 }
             }
         }
-        SnackbarHost(snack, Modifier.align(Alignment.BottomCenter).padding(bottom = 24.dp))
+        Snack(snack, Modifier.align(Alignment.BottomCenter).padding(bottom = 24.dp))
     }
     if (askAll) AlertDialog(
         { askAll = false },

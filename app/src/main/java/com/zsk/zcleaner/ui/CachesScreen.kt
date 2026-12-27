@@ -33,6 +33,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -43,6 +44,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.zsk.zcleaner.Graph
 import com.zsk.zcleaner.scan.Kind
 import com.zsk.zcleaner.scan.Node
+import com.zsk.zcleaner.scan.SHARED_ALL
 import com.zsk.zcleaner.scan.Scan
 import kotlin.math.cos
 import kotlin.math.hypot
@@ -95,6 +97,12 @@ fun CachesScreen(graph: Graph, nav: Nav, visits: Int) {
     val group = scan?.group(Kind.CACHES)
     var popping by remember { mutableStateOf(false) }
     val hasUsage = remember(visits) { graph.apps.hasUsage }
+    // Without ADB, Android clears all shared caches or none, so every bubble follows one tick.
+    val shared = group?.nodes?.firstOrNull { it.key == SHARED_ALL }
+    val bubbles = remember(scan) {
+        if (shared == null) group?.nodes.orEmpty().take(11)
+        else scan.apps.filter { it.sharedCache > 0 }.sortedByDescending { it.sharedCache }.take(11).map { Node(it.pkg, it.label, it.sharedCache) }
+    }
     val sum = group?.root?.pickedSize(picked) ?: 0
     Page("App caches", nav::back, button = if (group == null || group.nodes.isEmpty()) null else {
         {
@@ -112,12 +120,12 @@ fun CachesScreen(graph: Graph, nav: Nav, visits: Int) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(padding), Arrangement.spacedBy(12.dp)) {
             Column(Modifier.padding(start = 8.dp)) {
                 Text(bytes(sum), style = MaterialTheme.typography.displaySmall)
-                Text("in ${group!!.nodes.count { it.state(picked) != false }} of ${group.nodes.size} apps", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.titleSmall)
+                Text(if (shared != null) "from all your apps" else "in ${group!!.nodes.count { it.state(picked) != false }} of ${group.nodes.size} apps", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.titleSmall)
             }
-            if (group!!.nodes.isNotEmpty()) {
-                Bubbles(group.nodes.take(11), picked, popping, graph.session::toggle)
-                InfoRow("Logins and files stay", "Tap a bubble to leave that app out", Icons.lock, last = false)
-                InfoRow("Choose inside each app", "Pick single kinds or files", Icons.cache, first = false, onClick = { nav.go(Screen.Choose(Kind.CACHES)) }) { Icon(Icons.next, null, Modifier.size(18.dp)) }
+            if (group != null && group.nodes.isNotEmpty()) {
+                if (bubbles.isNotEmpty()) Bubbles(bubbles, { if (shared != null) shared.state(picked) else it.state(picked) }, popping) { graph.session.toggle(shared ?: it) }
+                InfoRow("Logins and files stay", if (shared != null) "Android clears these all together and asks you first" else "Tap a bubble to leave that app out", Icons.lock)
+                if (shared == null || group.nodes.size > 1) InfoRow("Choose inside each app", "Pick single kinds or files", Icons.cache, onClick = { nav.go(Screen.Choose(Kind.CACHES)) }) { Icon(Icons.next, null, Modifier.size(18.dp)) }
             }
             if (!hasUsage) InfoRow("See app sizes", "Allow usage access to measure caches", Icons.apps, onClick = { askUsage(context) }) { Icon(Icons.next, null, Modifier.size(18.dp)) }
             if (scan.locked > 0) InfoRow("${bytes(scan.locked)} more inside apps", "Needs ADB, root or auto-tap", Icons.plug, onClick = { nav.go(Screen.Access) }) { Icon(Icons.next, null, Modifier.size(18.dp)) }
@@ -126,7 +134,7 @@ fun CachesScreen(graph: Graph, nav: Nav, visits: Int) {
 }
 
 @Composable
-private fun Bubbles(nodes: List<Node>, picked: Set<String>, popping: Boolean, onToggle: (Node) -> Unit) {
+private fun Bubbles(nodes: List<Node>, stateOf: (Node) -> Boolean?, popping: Boolean, onToggle: (Node) -> Unit) {
     val c = MaterialTheme.colorScheme
     val top = nodes.first().size.coerceAtLeast(1)
     val circles = remember(nodes) { pack(nodes.map { (.32f + .68f * sqrt(it.size.toFloat() / top)) }) }
@@ -136,7 +144,7 @@ private fun Bubbles(nodes: List<Node>, picked: Set<String>, popping: Boolean, on
         val unit = minOf((maxWidth - 16.dp) / (2 * reachX), (maxHeight - 16.dp) / (2 * reachY))
         nodes.forEachIndexed { i, node ->
             val at = circles[i]
-            val state = node.state(picked)
+            val state = stateOf(node)
             val size by animateFloatAsState(if (popping && state != false) 0f else if (state == false) .82f else 1f, MaterialTheme.motionScheme.slowSpatialSpec(), label = "bubble")
             val side = unit * (2 * at.r)
             Column(
@@ -148,7 +156,7 @@ private fun Bubbles(nodes: List<Node>, picked: Set<String>, popping: Boolean, on
             ) {
                 val ink = if (state == false) c.onPrimaryContainer else c.onPrimary
                 if (side >= 64.dp) Text(node.title, color = ink, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
-                if (side >= 52.dp) Text(bytes(node.size), color = ink, style = MaterialTheme.typography.labelSmall, maxLines = 1)
+                if (side >= 52.dp * LocalDensity.current.fontScale) Text(bytes(node.size), color = ink, style = MaterialTheme.typography.labelSmall, maxLines = 1)
             }
         }
     }

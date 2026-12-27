@@ -133,7 +133,7 @@ class EngineTest {
     }
 
     @Test fun logsLeaveDocumentsAlone() {
-        val keys = logs(index(file("DCIM/.thumbnails/1.jpg"), file("app/a.log"), file("Documents/a.log"), file("Download/x.tmp"), dirs = listOf("app", "empty", "empty/in", "DCIM", "Android", "Android/data")))
+        val keys = logs(index(file("DCIM/.thumbnails/1.jpg"), file("app/a.log"), file("Documents/a.log"), file("LOST.DIR/1.tmp"), file("Download/x.tmp"), dirs = listOf("app", "empty", "empty/in", "DCIM", "Android", "Android/data")))
             .flatMap { it.leaves() }.map { it.key }
         assertEquals(listOf("$root/DCIM/.thumbnails/1.jpg", "$root/app/a.log", "$root/empty/in/", "$root/empty/"), keys)
     }
@@ -145,6 +145,9 @@ class EngineTest {
             file("$media/WhatsApp Documents/d.jpg"), file("$media/WhatsApp Images/.nomedia"), file("Android/media/com.whatsapp/WhatsApp/Databases/msgstore.db"),
             file("Android/data/org.telegram.messenger/files/Telegram/Telegram Video/v.mp4"), file("Pictures/Telegram/p.jpg"),
         ))
+        val second = "Android/media/com.whatsapp/WhatsApp/accounts/1006/Media/WhatsApp Video/Sent/v.mp4"
+        assertTrue(chats(index(file(second))).single().files.single().sent)
+        assertTrue(ok(second, Kind.CHATS))
         val whatsapp = found.first { it.app.name == "WhatsApp" }.files
         assertEquals(4, whatsapp.size)
         assertEquals(1, whatsapp.count { it.sent })

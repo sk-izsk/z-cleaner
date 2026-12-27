@@ -26,7 +26,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -123,7 +122,7 @@ fun LargeScreen(graph: Graph, nav: Nav, scan: Scan?) {
             if (root.children.isEmpty()) Blank("No large files", "Nothing here is over 100 MB.")
             else PickList(root, picked, padding, { picked = it.toggle(picked) }, { picked = root.set(picked, it) }) { scope.launch { graph.session.neverClean(it) } }
         }
-        SnackbarHost(snack, Modifier.align(Alignment.BottomCenter).padding(bottom = 110.dp))
+        Snack(snack, Modifier.align(Alignment.BottomCenter).padding(bottom = 110.dp))
     }
 }
 
@@ -161,7 +160,7 @@ fun BinScreen(graph: Graph, nav: Nav) {
                 }
             }
         }
-        SnackbarHost(snack, Modifier.align(Alignment.BottomCenter).padding(bottom = 110.dp))
+        Snack(snack, Modifier.align(Alignment.BottomCenter).padding(bottom = 110.dp))
     }
     if (asking) AlertDialog(
         { asking = false },

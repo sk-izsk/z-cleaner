@@ -179,14 +179,15 @@ class HeroWidget : ZWidget() {
         val context = LocalContext.current
         val look = Look(context, s.settings)
         val size = LocalSize.current
+        val small = size.height < 130.dp
         Row(
-            GlanceModifier.fillMaxSize().background(look.card).cornerRadius(28.dp).padding(20.dp).clickable(actionStartActivity(openApp(context))),
+            GlanceModifier.fillMaxSize().background(look.card).cornerRadius(28.dp).padding(if (small) 14.dp else 20.dp).clickable(actionStartActivity(openApp(context))),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(GlanceModifier.defaultWeight()) {
-                Words("${bytes(s.free)} free", look.onCard, 24, true)
-                Words(cleanLine(s), look.onCard, 14)
-                Spacer(GlanceModifier.height(12.dp))
+                Words("${bytes(s.free)} free", look.onCard, if (small) 19 else 24, true)
+                if (!small) Words(cleanLine(s), look.onCard, 14)
+                Spacer(GlanceModifier.height(if (small) 6.dp else 12.dp))
                 Pill(if (s.busy) "Cleaning" else "Clean", look, actionRunCallback<CleanAction>())
             }
             val side = minOf(size.height - 32.dp, size.width / 3, 160.dp)
@@ -209,9 +210,15 @@ class MemoryWidget : ZWidget() {
             Alignment.BottomStart,
         ) {
             Box(GlanceModifier.fillMaxWidth().height(fill).background(look.accent)) {}
-            Column(GlanceModifier.padding(18.dp)) {
-                Words("${s.memory.percent}%", look.onAccent, 28, true)
-                Words("Memory", look.onAccent, 14)
+            // With too little fill for the words, they stand on the card above it.
+            val small = size.height < 130.dp
+            val inside = fill >= if (small) 60.dp else 90.dp
+            val ink = if (inside) look.onAccent else look.onCard
+            Box(GlanceModifier.fillMaxSize(), if (inside) Alignment.BottomStart else Alignment.TopStart) {
+                Column(GlanceModifier.padding(if (small) 10.dp else 16.dp)) {
+                    Words("${s.memory.percent}%", ink, if (small) 22 else 28, true)
+                    Words("Memory", ink, 14)
+                }
             }
         }
     }
