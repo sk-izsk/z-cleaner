@@ -146,7 +146,7 @@ fun ChatsScreen(graph: Graph, nav: Nav, settings: Settings) {
                         if (files.isEmpty()) {
                             InfoRow(
                                 if (chat == null) "No saved chat files found" else "No saved ${chat.app.title} files found",
-                                if (level == Level.NORMAL) "Some chat apps keep files where only ADB or root can look." else "Chats kept inside the app are not listed. Its cache can be cleared in App caches.",
+                                if (chat?.app?.own == true) "Message backups in this folder are left out on purpose." else if (level == Level.NORMAL) "Some chat apps keep files where only ADB or root can look." else "Chats kept inside the app are not listed. Its cache can be cleared in App caches.",
                                 Icons.plug,
                             )
                             return@Column

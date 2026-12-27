@@ -395,4 +395,17 @@ class EngineTest {
         assertEquals(1, leftovers(index(gone), clutter, installed).size)
         assertEquals(0, leftovers(own, clutter, installed).size)
     }
+
+    @Test fun renamedChatBackupsAreKept() {
+        val backups = listOf("GBBackups/GBWhatsApp.zip", "Databases/msgstore.db.crypt14", "FMDatabases/x.bin", "wa_backup_1.zip", "msgstore.bak", "a/wa.db").map { file("GBWhatsApp/$it", 30_000_000) }
+        assertEquals(emptyList<Any>(), likelyFolders(Index(roots, backups, emptyList())))
+        val own = Index(roots, backups + file("GBWhatsApp/Media/a.jpg"), emptyList(), ChatApp.with(setOf("GBWhatsApp")))
+        assertEquals(listOf("a.jpg"), chats(own).single().files.map { it.entry.name })
+        // Left behind by a removed app: listed, but never ticked, or a widget would delete it for good.
+        val clutter = Clutter("""[{"pkgs":["com.gone"],"mrks":[{"loc":"SDCARD","path":"gone"}]}]""")
+        fun ticked(name: String) = leftovers(index(file("gone/$name"), dirs = listOf("gone")), clutter, installed).single().children.single().tick
+        assertFalse(ticked("Databases/msgstore.db.crypt14"))
+        assertFalse(ticked("GBBackups/x.bin"))
+        assertTrue(ticked("cache/x.bin"))
+    }
 }
