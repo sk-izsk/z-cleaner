@@ -8,6 +8,8 @@ import com.zsk.zcleaner.scan.SHARED_ALL
 import com.zsk.zcleaner.scan.Scan
 import com.zsk.zcleaner.scan.Index
 import com.zsk.zcleaner.scan.defaultPicks
+import com.zsk.zcleaner.scan.stuck
+import com.zsk.zcleaner.access.AutoTap
 import com.zsk.zcleaner.widget.refreshWidgets
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -91,7 +93,8 @@ class Session(private val graph: Graph) {
         val groups = now.groups.filter { only == null || it.kind == only }
         if (job?.isActive == true) return
         job = graph.scope.launch {
-            val total = groups.sumOf { it.root.pickedSize(picked.value) }
+            val never = graph.store.settings.first().never
+            val total = groups.sumOf { it.root.pickedSize(picked.value) - stuck(it.root, picked.value, never, graph.access.level.value, AutoTap.on) }
             phase.value = Phase.Cleaning(only ?: Kind.CACHES, total, sharedFreed)
             val result = try {
                 gate.withLock {

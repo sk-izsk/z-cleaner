@@ -65,14 +65,14 @@ fun MemoryScreen(graph: Graph, nav: Nav) {
     LaunchedEffect(level, turn) {
         val now = withContext(Dispatchers.IO) { graph.apps.running() }
         apps = now
-        picked = now.filter { it.idle }.mapTo(HashSet()) { it.pkg }
+        // Only at first: closing one app must not tick the ones left out.
+        if (turn == 0) picked = now.filter { it.idle }.mapTo(HashSet()) { it.pkg }
     }
     val idle = apps.orEmpty().filter { it.idle }
     val busy = apps.orEmpty().filter { !it.idle }
     Page("Memory", nav::back, button = if (level == Level.NORMAL) ({ BigButton("Connect ADB to close apps") { nav.go(Screen.Access) } }) else {
         {
-            val sum = idle.filter { it.pkg in picked }.sumOf { it.bytes }
-            BigButton(if (picked.isEmpty()) "Nothing picked" else "Close ${picked.size} apps, about ${bytes(sum)}", enabled = picked.isNotEmpty()) {
+            BigButton(if (picked.isEmpty()) "Nothing picked" else if (picked.size == 1) "Close 1 app" else "Close ${picked.size} apps", enabled = picked.isNotEmpty()) {
                 val closing = picked
                 picked = emptySet()
                 scope.launch {
@@ -111,11 +111,19 @@ fun MemoryScreen(graph: Graph, nav: Nav) {
                 item("recent") { RecentApps(graph) { openInfo(context, it) } }
             } else if (apps == null) item("wait") { Box(Modifier.height(200.dp)) { Waiting("Asking Android") } }
             else {
-                item("idle") { Label(if (idle.isEmpty()) "No idle apps" else "Idle, safe to close") }
+                item("idle") {
+                    Row(Modifier.padding(top = 10.dp, bottom = 6.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
+                        Box(Modifier.weight(1f)) { Label(if (idle.isEmpty()) "No idle apps" else "Idle, safe to close") }
+                        if (idle.isNotEmpty()) {
+                            SmallButton("All") { picked = idle.mapTo(HashSet()) { it.pkg } }
+                            SmallButton("None") { picked = emptySet() }
+                        }
+                    }
+                }
                 itemsIndexed(idle, { _, a -> a.pkg }) { i, app ->
                     val on = app.pkg in picked
                     Box(Modifier.animateItem().clip(rowShape(i == 0, i == idle.lastIndex)).toggleable(on, role = Role.Checkbox) { picked = if (on) picked - app.pkg else picked + app.pkg }) {
-                        InfoRow(app.label, "About ${bytes(app.bytes)}", first = i == 0, last = i == idle.lastIndex) { Tick(on) }
+                        InfoRow(app.label, "Up to ${bytes(app.bytes)}", first = i == 0, last = i == idle.lastIndex) { Tick(on) }
                     }
                 }
                 item("busy") {

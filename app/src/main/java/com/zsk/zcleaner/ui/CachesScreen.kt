@@ -46,6 +46,8 @@ import com.zsk.zcleaner.scan.Kind
 import com.zsk.zcleaner.scan.Node
 import com.zsk.zcleaner.scan.SHARED_ALL
 import com.zsk.zcleaner.scan.Scan
+import com.zsk.zcleaner.scan.stuck
+import com.zsk.zcleaner.access.AutoTap
 import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.sin
@@ -103,7 +105,10 @@ fun CachesScreen(graph: Graph, nav: Nav, visits: Int) {
         if (shared == null) group?.nodes.orEmpty().take(11)
         else scan.apps.filter { it.sharedCache > 0 }.sortedByDescending { it.sharedCache }.take(11).map { Node(it.pkg, it.label, it.sharedCache) }
     }
-    val sum = group?.root?.pickedSize(picked) ?: 0
+    val level by graph.access.level.collectAsStateWithLifecycle()
+    val settings by graph.settings.collectAsStateWithLifecycle()
+    val stays = group?.let { stuck(it.root, picked, settings?.never.orEmpty(), level, AutoTap.on) } ?: 0
+    val sum = (group?.root?.pickedSize(picked) ?: 0) - stays
     Page("App caches", nav::back, button = if (group == null || group.nodes.isEmpty()) null else {
         {
             BigButton("Clear ${bytes(sum)}", enabled = sum > 0 && !popping) {
@@ -125,6 +130,7 @@ fun CachesScreen(graph: Graph, nav: Nav, visits: Int) {
             if (group != null && group.nodes.isNotEmpty()) {
                 if (bubbles.isNotEmpty()) Bubbles(bubbles, { if (shared != null) shared.state(picked) else it.state(picked) }, popping) { graph.session.toggle(shared ?: it) }
                 InfoRow("Logins and files stay", if (shared != null) "Android clears these all together and asks you first" else "Tap a bubble to leave that app out", Icons.lock)
+                if (stays > 0) InfoRow("${bytes(stays)} inside apps stays", "Android clears inner caches of all apps together. Leave no app out, or turn on auto-tap.", Icons.plug, onClick = { nav.go(Screen.Access) }) { Icon(Icons.next, null, Modifier.size(18.dp)) }
                 if (shared == null || group.nodes.size > 1) InfoRow("Choose inside each app", "Pick single kinds or files", Icons.cache, onClick = { nav.go(Screen.Choose(Kind.CACHES)) }) { Icon(Icons.next, null, Modifier.size(18.dp)) }
             }
             if (!hasUsage) InfoRow("See app sizes", "Allow usage access to measure caches", Icons.apps, onClick = { askUsage(context) }) { Icon(Icons.next, null, Modifier.size(18.dp)) }

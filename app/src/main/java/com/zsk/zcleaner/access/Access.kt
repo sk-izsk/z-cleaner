@@ -56,7 +56,7 @@ class Access(private val context: Context) {
     fun refresh() {
         _helper.value = when {
             Shizuku.pingBinder() ->
-                if (!Shizuku.isPreV11() && Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED) Helper.READY
+                if (allowed()) Helper.READY
                 else Helper.NOT_ALLOWED
             context.packageManager.getLaunchIntentForPackage(SHIZUKU) != null -> Helper.STOPPED
             else -> Helper.MISSING
@@ -64,8 +64,19 @@ class Access(private val context: Context) {
         if (_level.value != Level.ROOT) _level.value = if (_helper.value == Helper.READY) Level.ADB else Level.NORMAL
     }
 
+    /** Shizuku's binder arrives a moment before it answers; the listener asks again once it does. */
+    private fun allowed() = try {
+        !Shizuku.isPreV11() && Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED
+    } catch (_: RuntimeException) {
+        false
+    }
+
     fun askShizuku() {
-        if (Shizuku.pingBinder() && !Shizuku.isPreV11()) Shizuku.requestPermission(1)
+        try {
+            if (Shizuku.pingBinder() && !Shizuku.isPreV11()) Shizuku.requestPermission(1)
+        } catch (_: RuntimeException) {
+            refresh()
+        }
     }
 
     /** Shows the root manager's own question. Only called when the person chose root. */

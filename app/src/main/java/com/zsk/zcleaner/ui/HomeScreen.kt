@@ -89,6 +89,8 @@ import com.zsk.zcleaner.scan.Group
 import com.zsk.zcleaner.scan.Kind
 import com.zsk.zcleaner.scan.SHARED_ALL
 import com.zsk.zcleaner.scan.Scan
+import com.zsk.zcleaner.scan.stuck
+import com.zsk.zcleaner.access.AutoTap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -264,7 +266,8 @@ private fun CleanScreen(graph: Graph, nav: Nav, settings: Settings, phase: Phase
                 centerX, centerY, wide, insets,
             ) { graph.session.stop() }
             Phase.Found -> {
-                val sum = groups.sumOf { it.root.pickedSize(picked) }
+                val level by graph.access.level.collectAsStateWithLifecycle()
+                val sum = groups.sumOf { it.root.pickedSize(picked) - stuck(it.root, picked, settings.never, level, AutoTap.on) }
                 Column(
                     Modifier.offset(204.dp, bodyTop).size((cardWidth - 200.dp).coerceAtLeast(0.dp), cardHeight),
                     Arrangement.Center,

@@ -66,6 +66,14 @@ fun caches(
     return Caches(nodes, locked)
 }
 
+/**
+ * Picked bytes that will stay. Over ADB, Android clears inner caches of all apps or of none,
+ * so leaving one app out keeps them all, unless auto-tap goes app by app.
+ */
+fun stuck(root: Node, picked: Set<String>, never: Set<String>, level: Level, autoTap: Boolean): Long =
+    if (level != Level.ADB || autoTap || root.state(picked) == true && never.none { it.startsWith("pkg:") }) 0
+    else root.leaves().filter { it.key.startsWith(PRIVATE) && it.key in picked }.sumOf { it.size }
+
 /** Reads `du -k -d 1` lines for private cache folders. */
 fun parseInside(text: String): Map<String, List<FileEntry>> = text.lineSequence().mapNotNull { line ->
     val cells = line.split('\t', limit = 2)

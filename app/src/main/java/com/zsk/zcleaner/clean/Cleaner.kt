@@ -126,7 +126,7 @@ class Cleaner(private val graph: Graph) {
         }
         val kept = nodes.count { it.key !in cleared }
         if (kept > 0) notes += when {
-            !all && !AutoTap.on -> "$kept apps kept their inner cache. Android clears those all together, or one by one with auto-tap."
+            !all && !AutoTap.on -> "$kept ${if (kept == 1) "app" else "apps"} kept the inner cache. Android clears those all together, or one by one with auto-tap."
             else -> "Android kept the inner cache of $kept ${if (kept == 1) "app" else "apps"}."
         }
         return cleared
