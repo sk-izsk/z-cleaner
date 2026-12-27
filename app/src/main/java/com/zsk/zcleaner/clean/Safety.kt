@@ -3,6 +3,7 @@ package com.zsk.zcleaner.clean
 import com.zsk.zcleaner.scan.BIN_DIR
 import com.zsk.zcleaner.scan.ChatApp
 import com.zsk.zcleaner.scan.Kind
+import com.zsk.zcleaner.scan.isMessages
 import java.io.File
 
 /** The last gate before anything is removed. Every deletion in the app passes through here. */
@@ -18,7 +19,7 @@ object Safety {
     fun isProtected(rel: String) = rel.trim('/').lowercase() in keep
 
     /** [path] ends with a slash for an empty folder. */
-    fun allowed(path: String, kind: Kind, roots: List<String>, installed: Set<String>): Boolean {
+    fun allowed(path: String, kind: Kind, roots: List<String>, installed: Set<String>, apps: List<ChatApp> = ChatApp.all): Boolean {
         val plain = path.removeSuffix("/")
         if (plain.any { it == '\n' || it == '\u0000' } || File(plain).toPath().normalize().toString() != plain) return false
         val name = plain.substringAfterLast('/')
@@ -36,7 +37,7 @@ object Safety {
             "data", "obb" -> when (kind) {
                 Kind.LEFTOVERS -> parts[2] !in installed
                 Kind.CACHES -> parts[1].equals("data", true)
-                Kind.CHATS -> ChatApp.all.any { it.owns(rel) }
+                Kind.CHATS -> apps.any { it.owns(rel) && !(it.own && isMessages(rel)) }
                 else -> false
             }
             else -> false

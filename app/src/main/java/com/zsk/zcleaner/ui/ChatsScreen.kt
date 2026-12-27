@@ -58,6 +58,7 @@ import com.zsk.zcleaner.scan.ChatMedia
 import com.zsk.zcleaner.scan.Kind
 import com.zsk.zcleaner.scan.Type
 import com.zsk.zcleaner.scan.isNever
+import com.zsk.zcleaner.scan.likelyFolders
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
@@ -94,9 +95,10 @@ fun ChatsScreen(graph: Graph, nav: Nav, settings: Settings) {
         val found = scan?.chats.orEmpty()
         val installed = scan?.apps.orEmpty().mapTo(HashSet()) { it.pkg }
         // Installed apps with nothing to show are listed too, so it is clear they were looked at.
-        val empty = ChatApp.all.filter { app -> found.none { it.app == app } && app.pkgs.any { it in installed } }
+        val empty = scan?.index?.apps.orEmpty().filter { app -> found.none { it.app == app } && (app.own || app.pkgs.any { it in installed }) }
         (found + empty.map { ChatMedia(it, emptyList()) }).filter { "chat:${it.app.name}" !in settings.never && it.app.pkgs.none { p -> "pkg:$p" in settings.never } }
     }
+    val likely = remember(scan) { scan?.let { likelyFolders(it.index) }.orEmpty() }
     val chat = chats.find { it.app.name == appName }
     val files = remember(chats, chat) { chat?.files ?: chats.flatMap { it.files }.sortedByDescending { it.entry.size } }
     val now = remember { System.currentTimeMillis() }
@@ -108,7 +110,7 @@ fun ChatsScreen(graph: Graph, nav: Nav, settings: Settings) {
     }
     val chosen = remember(shown, picked) { shown.filter { it.entry.path in picked } }
     Box {
-        Page("Chat media", nav::back, action = { SmallButton("Rules") { nav.go(Screen.Rules) } }, button = if (files.isEmpty()) null else {
+        Page("Chat media", nav::back, action = { RoundButton(Icons.folder, "Watched folders") { nav.go(Screen.Folders) }; SmallButton("Rules") { nav.go(Screen.Rules) } }, button = if (files.isEmpty()) null else {
             {
                 val size = chosen.sumOf { it.entry.size }
                 BigButton(if (chosen.isEmpty()) "Pick files to clean" else "Move ${chosen.size} to bin, ${bytes(size)}", enabled = chosen.isNotEmpty()) {
@@ -135,11 +137,15 @@ fun ChatsScreen(graph: Graph, nav: Nav, settings: Settings) {
                         if (chats.size > 1) FlowRow(Modifier.selectableGroup(), Arrangement.spacedBy(8.dp)) {
                             fun show(name: String?) { appName = name; type = null; sent = false; picked = emptySet() }
                             FilterChip(chat == null, { show(null) }, { Text("All ${bytes(chats.sumOf { it.size })}") })
-                            chats.forEach { FilterChip(it == chat, { show(it.app.name) }, { Text(if (it.files.isEmpty()) it.app.name else "${it.app.name} ${bytes(it.size)}") }) }
+                            chats.forEach { FilterChip(it == chat, { show(it.app.name) }, { Text(if (it.files.isEmpty()) it.app.title else "${it.app.title} ${bytes(it.size)}") }) }
                         }
+                        if (likely.isNotEmpty()) InfoRow(
+                            if (likely.size == 1) "Watch ${ChatApp.own(likely[0].first).title} too?" else "${likely.size} more chat folders found",
+                            "${bytes(likely.sumOf { it.second })} in folders of apps z-cleaner does not know", Icons.folder, onClick = { nav.go(Screen.Folders) },
+                        ) { Icon(Icons.next, null, Modifier.size(18.dp)) }
                         if (files.isEmpty()) {
                             InfoRow(
-                                if (chat == null) "No saved chat files found" else "No saved ${chat.app.name} files found",
+                                if (chat == null) "No saved chat files found" else "No saved ${chat.app.title} files found",
                                 if (level == Level.NORMAL) "Some chat apps keep files where only ADB or root can look." else "Chats kept inside the app are not listed. Its cache can be cleared in App caches.",
                                 Icons.plug,
                             )
@@ -148,7 +154,7 @@ fun ChatsScreen(graph: Graph, nav: Nav, settings: Settings) {
                         Column(Modifier.fillMaxWidth().background(c.primaryContainer, RoundedCornerShape(32.dp)).padding(20.dp), Arrangement.spacedBy(12.dp)) {
                             Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Text(bytes(files.sumOf { it.entry.size }), color = c.onPrimaryContainer, style = MaterialTheme.typography.displaySmall)
-                                Text("in ${chat?.app?.name ?: "all chat apps"}", Modifier.padding(bottom = 6.dp), color = c.onPrimaryContainer, style = MaterialTheme.typography.titleMedium)
+                                Text("in ${chat?.app?.title ?: "all chat apps"}", Modifier.padding(bottom = 6.dp), color = c.onPrimaryContainer, style = MaterialTheme.typography.titleMedium)
                             }
                             TypeBar(files, type) { type = if (type == it) null else it }
                         }

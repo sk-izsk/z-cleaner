@@ -37,6 +37,7 @@ sealed interface Screen {
     data object Grew : Screen
     data object History : Screen
     data object Rules : Screen
+    data object Folders : Screen
     data object Swipe : Screen
     data object Unused : Screen
     data object Shrink : Screen
@@ -65,6 +66,7 @@ class Nav : ViewModel() {
             "grew" -> go(Screen.Grew)
             "history" -> go(Screen.History)
             "rules" -> go(Screen.Rules)
+            "folders" -> go(Screen.Folders)
             "swipe" -> go(Screen.Swipe)
             "unused" -> go(Screen.Unused)
             "shrink" -> go(Screen.Shrink)
@@ -110,6 +112,7 @@ class MainActivity : ComponentActivity() {
                     entry<Screen.Grew> { NeedsFiles(graph, nav, "What grew", visits.intValue) { GrewScreen(graph, nav, visits.intValue) } }
                     entry<Screen.History> { HistoryScreen(graph, nav) }
                     entry<Screen.Rules> { NeedsFiles(graph, nav, "Chat rules", visits.intValue) { RulesScreen(graph, nav, s) } }
+                    entry<Screen.Folders> { NeedsFiles(graph, nav, "Watched folders", visits.intValue) { FoldersScreen(graph, nav, s) } }
                     entry<Screen.Swipe> { NeedsFiles(graph, nav, "Swipe to clean", visits.intValue) { SwipeScreen(graph, nav, s) } }
                     entry<Screen.Unused> { UnusedScreen(graph, nav, visits.intValue) }
                     entry<Screen.Shrink> { NeedsFiles(graph, nav, "Shrink videos", visits.intValue) { ShrinkScreen(graph, nav, s) } }

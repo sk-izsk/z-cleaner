@@ -21,6 +21,7 @@ A storage cleaner for Android 8 and newer. It works on a normal phone, does more
 - **Swipe to clean**: screenshots, blurry photos and big videos one by one, left for the bin and right to keep
 - **Shrink videos**: makes a smaller copy and keeps date, place and sound. The original waits in the bin
 - **Chat rules**: old photos, videos, audio or documents of a chat app go to the bin once a day, if you turn that on
+- **Watched folders**: point it at the folder of a modded or unknown app, and it is treated like any chat app. Message backups are left out
 - **Low space warning** with a Clean button
 - Four home screen widgets, two Quick Settings tiles, and a daily or weekly check
 

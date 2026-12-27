@@ -38,7 +38,6 @@ import com.zsk.zcleaner.Rule
 import com.zsk.zcleaner.Settings
 import com.zsk.zcleaner.access.Level
 import com.zsk.zcleaner.clean.BIN_DAYS
-import com.zsk.zcleaner.scan.ChatApp
 import com.zsk.zcleaner.scan.Kind
 import com.zsk.zcleaner.scan.Type
 import kotlinx.coroutines.launch
@@ -63,7 +62,7 @@ fun RulesScreen(graph: Graph, nav: Nav, settings: Settings) {
         Page("Chat rules", nav::back) { padding ->
             if (scan == null) return@Page Waiting("Looking through your chats")
             val installed = remember(scan) { scan.apps.mapTo(HashSet()) { it.pkg } }
-            val apps = ChatApp.all.filter { app -> app.name in rules || scan.chats.any { it.app == app } || app.pkgs.any { it in installed } }
+            val apps = scan.index.apps.filter { app -> app.own || app.name in rules || scan.chats.any { it.app == app } || app.pkgs.any { it in installed } }
             if (apps.isEmpty()) return@Page Blank("No chat apps found")
             LazyColumn(contentPadding = padding, verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 item("note") {
@@ -78,7 +77,7 @@ fun RulesScreen(graph: Graph, nav: Nav, settings: Settings) {
                     Column(Modifier.clip(shape).background(c.surfaceContainer)) {
                         Box(Modifier.clickable { open = if (open == app.name) null else app.name }) {
                             InfoRow(
-                                app.name,
+                                app.title,
                                 if (rule == null) "Keeps everything" else "${rule.types.joinToString { it.title }} over ${rule.days} days",
                                 first = i == 0, last = i == apps.lastIndex,
                             ) { Icon(if (rule == null) Icons.down else Icons.check, if (rule == null) "Off" else "On", Modifier.size(20.dp), if (rule == null) c.onSurfaceVariant else c.primary) }
@@ -101,7 +100,7 @@ fun RulesScreen(graph: Graph, nav: Nav, settings: Settings) {
                                     Row2(if (due.isEmpty()) "Nothing is that old now" else "${due.size} files, ${bytes(due.sumOf { it.entry.size })} would go now") {
                                         if (due.isNotEmpty()) SmallButton("Do it now") {
                                             scope.launch {
-                                                val result = graph.session.bin(Kind.CHATS, due.map { it.entry.node() }, "${app.name} rule")
+                                                val result = graph.session.bin(Kind.CHATS, due.map { it.entry.node() }, "${app.title} rule")
                                                 snack.binned(graph, result.gone, result.binned)
                                             }
                                         }

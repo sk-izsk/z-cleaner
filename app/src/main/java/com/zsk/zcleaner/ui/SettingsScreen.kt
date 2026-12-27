@@ -102,7 +102,8 @@ fun SettingsScreen(graph: Graph, nav: Nav, s: Settings) {
             }
 
             Label("Chats")
-            InfoRow("Chat rules", if (s.rules.isEmpty()) "Move old chat media to the bin by itself" else if (s.rules.size == 1) "On for 1 app" else "On for ${s.rules.size} apps", Icons.chat, onClick = { nav.go(Screen.Rules) }) { Icon(Icons.next, null, Modifier.size(18.dp)) }
+            InfoRow("Chat rules", if (s.rules.isEmpty()) "Move old chat media to the bin by itself" else if (s.rules.size == 1) "On for 1 app" else "On for ${s.rules.size} apps", Icons.chat, last = false, onClick = { nav.go(Screen.Rules) }) { Icon(Icons.next, null, Modifier.size(18.dp)) }
+            InfoRow("Watched folders", if (s.folders.isEmpty()) "For modded apps with a folder of their own" else s.folders.sorted().joinToString(), Icons.folder, first = false, onClick = { nav.go(Screen.Folders) }) { Icon(Icons.next, null, Modifier.size(18.dp)) }
 
             Label("Never clean")
             if (s.never.isEmpty()) InfoRow("Nothing yet", "Open any list and tap Never clean on an app, folder or file.", Icons.lock)

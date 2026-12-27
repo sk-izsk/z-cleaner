@@ -3,6 +3,7 @@ package com.zsk.zcleaner.clean
 import com.zsk.zcleaner.Graph
 import com.zsk.zcleaner.access.AutoTap
 import com.zsk.zcleaner.access.Level
+import com.zsk.zcleaner.scan.ChatApp
 import com.zsk.zcleaner.scan.Group
 import com.zsk.zcleaner.scan.Kind
 import com.zsk.zcleaner.scan.Node
@@ -12,6 +13,7 @@ import com.zsk.zcleaner.scan.binned
 import com.zsk.zcleaner.scan.isNever
 import java.io.File
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
@@ -40,6 +42,7 @@ class Cleaner(private val graph: Graph) {
     ): CleanResult = withContext(Dispatchers.IO) {
         val roots = graph.roots().map { it.path }
         val installed = graph.apps.installed()
+        val apps = ChatApp.with(graph.store.settings.first().folders)
         val gone = HashSet<String>()
         val notes = ArrayList<String>()
         var freed = 0L
@@ -55,7 +58,7 @@ class Cleaner(private val graph: Graph) {
                 ensureActive()
                 if (node.key == SHARED_ALL || node.key.startsWith(PRIVATE)) continue
                 val root = roots.firstOrNull { node.key.startsWith("$it/") }
-                if (!Safety.allowed(node.key, group.kind, roots, installed) || node.keep != null && !stillThere(node.keep)) {
+                if (!Safety.allowed(node.key, group.kind, roots, installed, apps) || node.keep != null && !stillThere(node.keep)) {
                     refused++
                     continue
                 }

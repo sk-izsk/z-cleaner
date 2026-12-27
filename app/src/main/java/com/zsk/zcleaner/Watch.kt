@@ -173,8 +173,9 @@ class Watch(private val graph: Graph, val dao: WatchDao) {
         val settings = graph.store.settings.first()
         val chats = com.zsk.zcleaner.scan.chats(index)
         return settings.rules.mapNotNull(Rule::parse).associate { rule ->
+            val title = index.apps.find { it.name == rule.app }?.title ?: rule.app
             val nodes = rule.due(chats, settings.never, System.currentTimeMillis()).map { it.entry.node() }
-            rule.app to if (nodes.isEmpty()) 0L else graph.session.bin(Kind.CHATS, nodes, "${rule.app} rule").binned
+            title to if (nodes.isEmpty()) 0L else graph.session.bin(Kind.CHATS, nodes, "$title rule").binned
         }.filterValues { it > 0 }
     }
 }

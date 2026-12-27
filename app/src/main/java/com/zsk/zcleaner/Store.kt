@@ -40,6 +40,8 @@ data class Settings(
     val warned: Long = 0,
     /** The day the chat rules last ran. */
     val watched: Long = 0,
+    /** Watched folders, as paths inside the storage. */
+    val folders: Set<String> = emptySet(),
 )
 
 class Store(private val context: Context) {
@@ -57,6 +59,7 @@ class Store(private val context: Context) {
     private val low = longPreferencesKey("low")
     private val warned = longPreferencesKey("warned")
     private val watched = longPreferencesKey("watched")
+    private val folders = stringSetPreferencesKey("folders")
 
     val settings: Flow<Settings> = context.data.data.map(::read)
 
@@ -66,7 +69,7 @@ class Store(private val context: Context) {
         Hue.entries.find { it.name == p[hue] } ?: Hue.SOAP,
         p[never].orEmpty(),
         Schedule.entries.find { it.name == p[schedule] } ?: Schedule.OFF,
-        p[autoClean] ?: false, p[root] ?: false, p[safeBytes] ?: -1, p[files] ?: 0, p[rules].orEmpty(), p[low] ?: 0, p[warned] ?: 0, p[watched] ?: 0,
+        p[autoClean] ?: false, p[root] ?: false, p[safeBytes] ?: -1, p[files] ?: 0, p[rules].orEmpty(), p[low] ?: 0, p[warned] ?: 0, p[watched] ?: 0, p[folders].orEmpty(),
     )
 
     suspend fun update(change: (Settings) -> Settings) {
@@ -86,6 +89,7 @@ class Store(private val context: Context) {
             p[low] = s.low
             p[warned] = s.warned
             p[watched] = s.watched
+            p[folders] = s.folders
         }
     }
 }

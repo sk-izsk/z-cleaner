@@ -7,6 +7,7 @@ import com.zsk.zcleaner.access.AppInfo
 import com.zsk.zcleaner.access.AutoTap
 import com.zsk.zcleaner.access.Level
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 
@@ -32,7 +33,7 @@ class Scanner(private val app: Application, private val graph: Graph) {
     /** Every file this app may see now. ADB and root add the two folders Android hides. */
     suspend fun index(onFiles: (Int) -> Unit = {}): Index = withContext(Dispatchers.IO) {
         val roots = graph.roots()
-        val index = Index.walk(roots) { n ->
+        val index = Index.walk(roots, ChatApp.with(graph.store.settings.first().folders)) { n ->
             if (n % 200 == 0) {
                 ensureActive()
                 onFiles(n)
@@ -41,7 +42,7 @@ class Scanner(private val app: Application, private val graph: Graph) {
         if (!graph.access.elevated || graph.sandbox != null) return@withContext index
         val hidden = listOf("data", "obb").flatMap { graph.access.files("${roots.first().path}/Android/$it") }
         val seen = index.files.mapTo(HashSet()) { it.path }
-        Index(index.roots, index.files + hidden.filter { it.path !in seen }, index.dirs)
+        Index(index.roots, index.files + hidden.filter { it.path !in seen }, index.dirs, index.apps)
     }
 
     suspend fun scan(never: Set<String>, onFiles: (Int) -> Unit, onKind: suspend (Kind, Long) -> Unit): Scan = withContext(Dispatchers.IO) {

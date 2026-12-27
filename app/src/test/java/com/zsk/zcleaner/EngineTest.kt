@@ -354,4 +354,45 @@ class EngineTest {
         assertEquals(100_000_000 - 46_500_000L, video.saves(Quality.HIGH))
         assertEquals(0, Video(file("v.mp4", 50_000_000), 60_000).saves(Quality.HIGH))
     }
+
+    @Test fun watchedFoldersActLikeChatApps() {
+        val day = 86_400_000L
+        val now = 1000 * day
+        val all = arrayOf(
+            file("GBWhatsApp/Media/GBWhatsApp Images/a.jpg", 2_000_000, now - 90 * day), file("GBWhatsApp/Media/GBWhatsApp Video/b.mp4", 1, now),
+            file("GBWhatsApp/Databases/msgstore.db.crypt14", 9_000_000, now - 90 * day), file("GBWhatsApp/Backups/old.zip", 9_000_000, now - 90 * day), file("GBWhatsApp/wa.db", 5),
+            file("GBWhatsApp2/x.jpg"), file("Android/media/com.whatsapp/WhatsApp/Media/Stickers/s.webp", 8_000_000), file("DCIM/Camera/c.jpg", 5_000_000), file("Android/media/com.instander/Insta/i.jpg", 3_000_000), file("Pictures/Instagram/k.jpg", 4_000_000),
+        )
+        assertEquals(listOf("Android/media/com.instander" to 3_000_000L, "GBWhatsApp" to 2_000_001L), likelyFolders(index(*all)))
+        val own = Index(roots, all.toList(), emptyList(), ChatApp.with(setOf("GBWhatsApp", "GBWhatsApp/Media/GBWhatsApp Video")))
+        val found = chats(own).associate { it.app.title to it.files.map { f -> f.entry.name } }
+        assertEquals(mapOf("Instagram" to listOf("k.jpg"), "GBWhatsApp" to listOf("a.jpg"), "GBWhatsApp Video" to listOf("b.mp4")), found)
+        assertEquals(listOf("a.jpg"), Rule.parse("GBWhatsApp|PHOTO,DOCUMENT|60")!!.due(chats(own), emptySet(), now).map { it.entry.name })
+        assertEquals(listOf("Android/media/com.instander"), likelyFolders(own).map { it.first })
+    }
+
+    @Test fun watchedFoldersOpenOnlyThemselvesForCleaning() {
+        val apps = ChatApp.with(setOf("Android/data/com.gbinsta/files"))
+        fun ok(rel: String, kind: Kind = Kind.CHATS) = Safety.allowed("$root/$rel", kind, roots, installed, apps)
+        assertTrue(ok("Android/data/com.gbinsta/files/a.jpg"))
+        assertFalse(ok("Android/data/com.gbinsta/files/Databases/a.jpg"))
+        assertFalse(ok("Android/data/com.gbinsta/other/a.jpg"))
+        assertFalse(ok("Android/data/com.gbinsta/files/a.jpg", Kind.LARGE))
+        for (bad in listOf("", "Android", "Android/data", "Android/media", "a|b")) assertFalse(bad, canWatch(bad))
+    }
+
+    @Test fun pickerListsFoldersWithSizes() {
+        val i = index(file("A/x/1.jpg", 5), file("A/2.jpg", 7), file("top.txt", 9), file("B/3.jpg", 1), dirs = listOf("A", "A/x", "A/empty", "B"))
+        assertEquals(listOf("A" to 12L, "B" to 1L), folders(i, ""))
+        assertEquals(listOf("A/x" to 5L, "A/empty" to 0L), folders(i, "A"))
+        assertEquals(emptyList<Any>(), folders(i, "A/x"))
+    }
+
+    @Test fun watchedFolderIsNoLeftover() {
+        val clutter = Clutter("[]")
+        val gone = file("Android/data/com.old/files/x.dat")
+        val own = Index(roots, listOf(gone), emptyList(), ChatApp.with(setOf("Android/data/com.old/files")))
+        assertEquals(1, leftovers(index(gone), clutter, installed).size)
+        assertEquals(0, leftovers(own, clutter, installed).size)
+    }
 }

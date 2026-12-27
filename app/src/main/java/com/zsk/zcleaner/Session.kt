@@ -1,7 +1,9 @@
 package com.zsk.zcleaner
 
 import com.zsk.zcleaner.clean.CleanResult
+import com.zsk.zcleaner.scan.ChatApp
 import com.zsk.zcleaner.scan.Group
+import com.zsk.zcleaner.scan.oldChats
 import com.zsk.zcleaner.scan.Kind
 import com.zsk.zcleaner.scan.Node
 import com.zsk.zcleaner.scan.SHARED_ALL
@@ -157,6 +159,30 @@ class Session(private val graph: Graph) {
         scan.value?.let { remember(it) }
     }
 
+    /** Adds or removes a watched folder. Nothing is read again: the last scan already knows every file. */
+    suspend fun watch(folder: String, on: Boolean) = gate.withLock {
+        graph.store.update { s ->
+            if (on) s.copy(folders = s.folders + folder)
+            else s.copy(folders = s.folders - folder, rules = s.rules.filterTo(HashSet()) { Rule.parse(it)?.app != folder })
+        }
+        val settings = graph.store.settings.first()
+        scan.update { s ->
+            if (s == null) return@update null
+            val index = Index(s.index.roots, s.index.files, s.index.dirs, ChatApp.with(settings.folders))
+            val chats = com.zsk.zcleaner.scan.chats(index)
+            // What is watched is no longer a leftover, which would be deleted without the bin.
+            val mine = index.files.filter { f -> index.apps.any { it.own && it.owns(index.rel(f.path)) } }.mapTo(HashSet()) { it.path }
+            val groups = s.groups.map { g ->
+                when (g.kind) {
+                    Kind.CHATS -> Group(g.kind, oldChats(chats, System.currentTimeMillis()).mapNotNull { it.without(settings.never) })
+                    Kind.LEFTOVERS -> Group(g.kind, g.nodes.mapNotNull { it.without(mine) })
+                    else -> g
+                }
+            }
+            Scan(index, groups, s.apps, chats, s.copies, s.locked)
+        }
+    }
+
     private suspend fun drop(gone: Set<String>) {
         if (gone.isEmpty()) return
         scan.update { s -> s?.let { rebuilt(it, it.groups.map { g -> Group(g.kind, g.nodes.mapNotNull { n -> n.without(gone) }) }, gone) } }
@@ -166,7 +192,7 @@ class Session(private val graph: Graph) {
 
     private fun rebuilt(old: Scan, groups: List<Group>, without: Set<String>): Scan {
         val files = old.index.files.filter { it.path !in without }
-        val index = if (files.size == old.index.files.size) old.index else Index(old.index.roots, files, old.index.dirs)
+        val index = if (files.size == old.index.files.size) old.index else Index(old.index.roots, files, old.index.dirs, old.index.apps)
         val copies = old.copies.map { set -> com.zsk.zcleaner.scan.DupeSet(set.files.filter { it.entry.path !in without }, set.match) }
             .filter { it.files.size > 1 }
         return Scan(index, groups, old.apps, com.zsk.zcleaner.scan.chats(index), copies, old.locked)

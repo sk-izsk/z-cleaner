@@ -19,7 +19,7 @@ class FileEntry(val path: String, val size: Long, val time: Long) {
 }
 
 /** Every file in shared storage, read once per scan. Links are never followed. */
-class Index(val roots: List<String>, files: List<FileEntry>, val dirs: List<String>) {
+class Index(val roots: List<String>, files: List<FileEntry>, val dirs: List<String>, val apps: List<ChatApp> = ChatApp.all) {
     val files = files.sortedBy { it.path }
 
     fun rel(path: String): String {
@@ -37,7 +37,7 @@ class Index(val roots: List<String>, files: List<FileEntry>, val dirs: List<Stri
     }
 
     companion object {
-        fun walk(roots: List<File>, onFile: (Int) -> Unit = {}): Index {
+        fun walk(roots: List<File>, apps: List<ChatApp> = ChatApp.all, onFile: (Int) -> Unit = {}): Index {
             val files = ArrayList<FileEntry>()
             val dirs = ArrayList<String>()
             for (root in roots) {
@@ -62,7 +62,7 @@ class Index(val roots: List<String>, files: List<FileEntry>, val dirs: List<Stri
                     override fun postVisitDirectory(dir: Path, e: IOException?) = FileVisitResult.CONTINUE
                 })
             }
-            return Index(roots.map { it.path }, files, dirs)
+            return Index(roots.map { it.path }, files, dirs, apps)
         }
 
         /** Reads `stat -c '%s %Y %n'` lines and drops anything outside [dir]. */

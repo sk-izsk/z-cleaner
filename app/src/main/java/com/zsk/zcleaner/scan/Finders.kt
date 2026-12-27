@@ -11,7 +11,7 @@ fun leftovers(index: Index, clutter: Clutter, installed: Set<String>): List<Node
         val others = index.dirs.filter {
             it.startsWith("$dir/") && index.rel(it).let { rel -> Safety.isProtected(rel) || clutter.claims(rel).isNotEmpty() && clutter.removedOwner(rel, installed) == null }
         }
-        val files = index.under(dir).filter { file -> others.none { file.path.startsWith("$it/") } }
+        val files = index.under(dir).filter { file -> others.none { file.path.startsWith("$it/") } && index.apps.none { it.own && it.owns(index.rel(file.path)) } }
         if (files.isEmpty()) return
         // A removed app's folder can still hold someone's own photos or documents.
         val personal = files.any { Type.of(it) != Type.OTHER || it.ext == "apk" }
@@ -66,10 +66,20 @@ fun emptyDirs(index: Index): List<Node> {
     }.sortedByDescending { it.length }.map { Node("$it/", index.rel(it)) }
 }
 
-class ChatApp(val name: String, val pkgs: List<String>, private val folders: Regex) {
+class ChatApp(val name: String, val pkgs: List<String>, private val folders: Regex, val title: String = name, val own: Boolean = false) {
     fun owns(rel: String) = folders.containsMatchIn(rel)
 
     companion object {
+        /** A folder someone chose to watch. Its path is its name, so it stays the same and is the only one. */
+        fun own(folder: String): ChatApp {
+            val parts = folder.split('/')
+            val plain = parts.last().lowercase() in setOf("media", "files", "images", "video", "videos")
+            return ChatApp(folder, emptyList(), rx(Regex.escape(folder)), if (plain) parts.takeLast(2).joinToString("/") else parts.last(), true)
+        }
+
+        /** Chosen folders come first, the deepest one before those around it. */
+        fun with(folders: Set<String>) = folders.sortedByDescending { it.length }.map(::own) + all
+
         private fun rx(s: String) = Regex("^(?:$s)/", RegexOption.IGNORE_CASE)
 
         // WhatsApp, Telegram, Viber and WeChat paths come from SD Maid SE (GPL-3.0).
@@ -90,6 +100,51 @@ class ChatApp(val name: String, val pkgs: List<String>, private val folders: Reg
     }
 }
 
+private val messageFile = Regex("crypt\\d*|db|db-(?:wal|shm|journal)|sqlite")
+
+/** Message stores and their backups. They look like any other file, but losing one loses the chats. */
+fun isMessages(rel: String) = rel.lowercase().split('/').let { parts ->
+    parts.dropLast(1).any { it == "databases" || it == "backups" } || messageFile.matches(parts.last().substringAfterLast('.', ""))
+}
+
+/** The storage itself and Android's own folders hold too much that is not one app's. */
+fun canWatch(folder: String) = folder.isNotEmpty() && '|' !in folder && folder.lowercase() !in setOf("android", "android/data", "android/media", "android/obb")
+
+/** The folders right inside [folder] and their sizes, biggest first. */
+fun folders(index: Index, folder: String): List<Pair<String, Long>> {
+    val start = if (folder.isEmpty()) "" else "$folder/"
+    val sizes = HashMap<String, Long>()
+    fun add(rel: String, size: Long) {
+        if (!rel.startsWith(start)) return
+        val name = rel.substring(start.length).substringBefore('/')
+        sizes.merge(start + name, size, Long::plus)
+    }
+    index.dirs.forEach { add(index.rel(it), 0) }
+    index.files.forEach { file -> index.rel(file.path).let { if (it.indexOf('/', start.length) > 0) add(it, file.size) } }
+    return sizes.toList().sortedWith(compareByDescending<Pair<String, Long>> { it.second }.thenBy { it.first })
+}
+
+private val chatName = Regex("whats|insta|telegram|messenger|snapchat|viber|wechat|signal|discord|tiktok|facebook|twitter", RegexOption.IGNORE_CASE)
+
+/** Folders named like a chat app that none of the known places cover, such as those of modded apps. */
+fun likelyFolders(index: Index): List<Pair<String, Long>> {
+    // What a known app keeps beside its media is its own business: stickers, status files and the like.
+    val known = ChatApp.all.flatMapTo(HashSet()) { it.pkgs }
+    val sizes = HashMap<String, Long>()
+    for (file in index.files) {
+        val rel = index.rel(file.path)
+        val parts = rel.split('/')
+        val deep = when (parts[0].lowercase()) {
+            "android" -> 3
+            "pictures", "movies", "dcim", "download", "music", "documents" -> 2
+            else -> 1
+        }
+        if (parts.size <= deep || !chatName.containsMatchIn(parts[deep - 1]) || parts[deep - 1] in known || isMessages(rel) || index.apps.any { it.owns(rel) }) continue
+        sizes.merge(parts.take(deep).joinToString("/"), file.size, Long::plus)
+    }
+    return sizes.toList().filter { it.second >= 1_000_000 }.sortedByDescending { it.second }
+}
+
 class ChatFile(val entry: FileEntry, val type: Type, val sent: Boolean)
 
 class ChatMedia(val app: ChatApp, val files: List<ChatFile>) {
@@ -97,16 +152,17 @@ class ChatMedia(val app: ChatApp, val files: List<ChatFile>) {
 }
 
 fun chats(index: Index): List<ChatMedia> {
-    val byApp = ChatApp.all.associateWith { ArrayList<ChatFile>() }
+    val byApp = index.apps.associateWith { ArrayList<ChatFile>() }
     for (file in index.files) {
         if (file.name == ".nomedia") continue
         val rel = index.rel(file.path)
-        val app = ChatApp.all.firstOrNull { it.owns(rel) } ?: continue
+        val app = index.apps.firstOrNull { it.owns(rel) } ?: continue
+        if (app.own && isMessages(rel)) continue
         val folder = rel.lowercase()
         val type = when {
             "voice" in folder || "/.ptt/" in folder -> Type.AUDIO
             "documents/" in folder -> Type.DOCUMENT
-            else -> Type.of(file).let { if (it == Type.OTHER) Type.DOCUMENT else it }
+            else -> Type.of(file).let { if (it == Type.OTHER && !app.own) Type.DOCUMENT else it }
         }
         byApp.getValue(app) += ChatFile(file, type, "/sent/" in folder)
     }
@@ -120,7 +176,7 @@ fun oldChats(chats: List<ChatMedia>, now: Long): List<Node> = chats.mapNotNull {
         Node("chat:${chat.app.name}:$type", type.title, children = files.map { it.entry.node() })
     }.sortedByDescending { it.size }
     if (parts.isEmpty()) null
-    else Node("chat:${chat.app.name}", chat.app.name, children = parts, detail = "Older than 6 months")
+    else Node("chat:${chat.app.name}", chat.app.title, children = parts, detail = "Older than 6 months")
 }
 
 const val LARGE = 100_000_000L
