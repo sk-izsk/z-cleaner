@@ -11,6 +11,7 @@ import com.zsk.zcleaner.access.Apps
 import com.zsk.zcleaner.clean.Bin
 import com.zsk.zcleaner.clean.Cleaner
 import com.zsk.zcleaner.clean.Db
+import com.zsk.zcleaner.widget.keepWatch
 import com.zsk.zcleaner.widget.refreshWidgets
 import com.zsk.zcleaner.scan.Duplicates
 import com.zsk.zcleaner.scan.Scanner
@@ -51,7 +52,8 @@ class Graph(val app: Application) {
         }
 
     private val db = Room.databaseBuilder(app, Db::class.java, "z.db").build()
-    val bin = Bin(app, db.bin(), access) { roots().map { it.path } }
+    val watch = Watch(this, db.watch())
+    val bin = Bin(app, db.bin(), access, { watch.log("Bin emptied", it) }) { roots().map { it.path } }
     val duplicates = Duplicates(db.prints())
     val scanner = Scanner(app, this)
     val cleaner = Cleaner(this)
@@ -62,6 +64,7 @@ class Graph(val app: Application) {
 
     init {
         scope.launch { bin.deleteExpired() }
+        scope.launch { keepWatch(app) }
         scope.launch { access.level.drop(1).collect { refreshWidgets(app) } }
     }
 
@@ -76,6 +79,7 @@ class Graph(val app: Application) {
 
     /** Writable shared storage, the one permission every scan needs. */
     val hasFiles
-        get() = if (Build.VERSION.SDK_INT >= 30) Environment.isExternalStorageManager()
+        get() = if (sandbox?.canWrite() == true) true
+        else if (Build.VERSION.SDK_INT >= 30) Environment.isExternalStorageManager()
         else app.checkSelfPermission(android.Manifest.permission.WRITE_EXTERNAL_STORAGE) == android.content.pm.PackageManager.PERMISSION_GRANTED
 }

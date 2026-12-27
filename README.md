@@ -16,8 +16,12 @@ A storage cleaner for Android 8 and newer. It works on a normal phone, does more
 - **Chats**: photos, videos, voice notes and documents from WhatsApp, WhatsApp Business, Telegram, Messenger, Viber and WeChat, plus what Instagram, Snapchat, Signal, Discord and Slack saved to the phone. Filter by app, type, age and size
 - **Duplicates**: exact, close and similar photos across the gallery and chat folders
 - **Memory**: see what is idle and close it (ADB or root)
-- **Apps**: size, last used, uninstall, freeze
-- **Storage**: what fills the phone, and files over 100 MB
+- **Apps**: size, last used, uninstall, freeze, and a list of the ones you stopped opening
+- **Storage**: what fills the phone, what grew since last week, files over 100 MB, and what you got back each month
+- **Swipe to clean**: screenshots, blurry photos and big videos one by one, left for the bin and right to keep
+- **Shrink videos**: makes a smaller copy and keeps date, place and sound. The original waits in the bin
+- **Chat rules**: old photos, videos, audio or documents of a chat app go to the bin once a day, if you turn that on
+- **Low space warning** with a Clean button
 - Four home screen widgets, two Quick Settings tiles, and a daily or weekly check
 
 Open any list as deep as single files and choose what goes. "Never clean" on an app, folder or file is remembered everywhere.
@@ -26,7 +30,7 @@ Open any list as deep as single files and choose what goes. "Never clean" on an 
 
 - Your own files are never ticked for you. They go to a bin for 30 days, with undo
 - One photo of every duplicate group always stays
-- Widgets, tiles and the schedule touch only caches, logs and leftovers
+- Widgets, tiles and the schedule touch only caches, logs and leftovers. Only a chat rule you set moves chat files, and only to the bin
 - Closing apps does not make a phone faster, and z-cleaner does not claim it does
 
 ## Access

@@ -108,7 +108,7 @@ fun ChatsScreen(graph: Graph, nav: Nav, settings: Settings) {
     }
     val chosen = remember(shown, picked) { shown.filter { it.entry.path in picked } }
     Box {
-        Page("Chat media", nav::back, button = if (files.isEmpty()) null else {
+        Page("Chat media", nav::back, action = { SmallButton("Rules") { nav.go(Screen.Rules) } }, button = if (files.isEmpty()) null else {
             {
                 val size = chosen.sumOf { it.entry.size }
                 BigButton(if (chosen.isEmpty()) "Pick files to clean" else "Move ${chosen.size} to bin, ${bytes(size)}", enabled = chosen.isNotEmpty()) {

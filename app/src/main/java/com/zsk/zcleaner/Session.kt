@@ -72,6 +72,7 @@ class Session(private val graph: Graph) {
         val shared = found.groups.flatMap { it.root.leaves() }.filter { it.key == SHARED_ALL }.map { it.key }
         if (fresh) picked.value = defaultPicks(found.groups) + shared
         remember(found)
+        graph.watch.note(found.index, found.apps)
         found
     }
 
@@ -115,18 +116,20 @@ class Session(private val graph: Graph) {
                 phase.value = Phase.Home
                 throw e
             }
+            graph.watch.log(result)
+            graph.watch.log("App caches", sharedFreed)
             drop(result.gone + if (sharedFreed > 0) setOf(SHARED_ALL) else emptySet())
             phase.value = Phase.Done(CleanResult(result.freed + sharedFreed, result.binned, result.gone, result.notes))
         }
     }
 
     /** Moves single files to the bin from Chats, Duplicates or Storage. */
-    suspend fun bin(kind: Kind, nodes: List<Node>): CleanResult = gate.withLock {
+    suspend fun bin(kind: Kind, nodes: List<Node>, what: String = kind.title): CleanResult = gate.withLock {
         graph.cleaner.clean(
             listOf(Group(kind, nodes)), nodes.mapTo(HashSet()) { it.key },
             graph.store.settings.first().never, watched = false,
         )
-    }.also { drop(it.gone) }
+    }.also { graph.watch.log(it, what); drop(it.gone) }
 
     /** For widgets, tiles and the schedule: only the safe group, nothing that asks a question. */
     suspend fun quickClean(): CleanResult {
@@ -137,6 +140,7 @@ class Session(private val graph: Graph) {
                 graph.store.settings.first().never, watched = false,
             )
         }
+        graph.watch.log(result)
         drop(result.gone)
         return result
     }

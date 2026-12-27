@@ -29,21 +29,24 @@ class Scanner(private val app: Application, private val graph: Graph) {
     private val rules by lazy { CacheRule.files.flatMap { (file, label) -> CacheRule.parse(label, asset(file)) } }
     private val clutter by lazy { Clutter(asset("clutter")) }
 
-    suspend fun scan(never: Set<String>, onFiles: (Int) -> Unit, onKind: suspend (Kind, Long) -> Unit): Scan = withContext(Dispatchers.IO) {
+    /** Every file this app may see now. ADB and root add the two folders Android hides. */
+    suspend fun index(onFiles: (Int) -> Unit = {}): Index = withContext(Dispatchers.IO) {
         val roots = graph.roots()
-        var index = Index.walk(roots) { n ->
+        val index = Index.walk(roots) { n ->
             if (n % 200 == 0) {
                 ensureActive()
                 onFiles(n)
             }
         }
+        if (!graph.access.elevated || graph.sandbox != null) return@withContext index
+        val hidden = listOf("data", "obb").flatMap { graph.access.files("${roots.first().path}/Android/$it") }
+        val seen = index.files.mapTo(HashSet()) { it.path }
+        Index(index.roots, index.files + hidden.filter { it.path !in seen }, index.dirs)
+    }
+
+    suspend fun scan(never: Set<String>, onFiles: (Int) -> Unit, onKind: suspend (Kind, Long) -> Unit): Scan = withContext(Dispatchers.IO) {
+        val index = index(onFiles)
         val level = graph.access.level.value
-        if (graph.access.elevated && graph.sandbox == null) {
-            // Android hides these two folders from every normal app.
-            val hidden = listOf("data", "obb").flatMap { graph.access.files("${roots.first().path}/Android/$it") }
-            val seen = index.files.mapTo(HashSet()) { it.path }
-            index = Index(index.roots, index.files + hidden.filter { it.path !in seen }, index.dirs)
-        }
         val installed = graph.apps.installed()
         val apps = graph.apps.list()
         val inside = if (level == Level.ROOT && graph.sandbox == null) parseInside(

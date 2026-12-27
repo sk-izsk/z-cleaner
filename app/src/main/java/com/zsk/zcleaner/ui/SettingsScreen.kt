@@ -95,6 +95,15 @@ fun SettingsScreen(graph: Graph, nav: Nav, s: Settings) {
             }
             SwitchRow("Clean it too", "Only caches, logs and leftovers. Never your files.", s.autoClean, enabled = s.schedule != Schedule.OFF) { on -> set { it.copy(autoClean = on) } }
 
+            Label("Warn me when free space is below")
+            Segments(listOf(0L, 5L, 10L, 20L), s.low, { if (it == 0L) "Off" else "$it GB" }) { pick ->
+                set { it.copy(low = pick, warned = 0) }
+                if (pick > 0 && Build.VERSION.SDK_INT >= 33) notify.launch(Manifest.permission.POST_NOTIFICATIONS)
+            }
+
+            Label("Chats")
+            InfoRow("Chat rules", if (s.rules.isEmpty()) "Move old chat media to the bin by itself" else if (s.rules.size == 1) "On for 1 app" else "On for ${s.rules.size} apps", Icons.chat, onClick = { nav.go(Screen.Rules) }) { Icon(Icons.next, null, Modifier.size(18.dp)) }
+
             Label("Never clean")
             if (s.never.isEmpty()) InfoRow("Nothing yet", "Open any list and tap Never clean on an app, folder or file.", Icons.lock)
             else Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {

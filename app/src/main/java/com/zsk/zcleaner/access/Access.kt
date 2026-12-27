@@ -155,14 +155,21 @@ class Access(private val context: Context) {
             suspendCancellableCoroutine { next ->
                 val args = Shizuku.UserServiceArgs(ComponentName(context, ShellService::class.java))
                     .daemon(false).processNameSuffix("shell").debuggable(BuildConfig.DEBUG).version(BuildConfig.VERSION_CODE)
-                Shizuku.bindUserService(args, object : ServiceConnection {
+                val connection = object : ServiceConnection {
                     override fun onServiceConnected(name: ComponentName, binder: IBinder) {
                         shell = IShell.Stub.asInterface(binder)
                         if (next.isActive) next.resume(shell)
                     }
 
                     override fun onServiceDisconnected(name: ComponentName) { shell = null }
-                })
+                }
+                // Shizuku can stop at any moment, and then this throws.
+                try {
+                    Shizuku.bindUserService(args, connection)
+                } catch (_: RuntimeException) {
+                    refresh()
+                    next.resume(null)
+                }
             }
         }
     }

@@ -81,8 +81,11 @@ fun StorageScreen(graph: Graph, nav: Nav) {
                     }
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    InfoRow("Large files", "${scan.large.size} over 100 MB, ${bytes(scan.large.sumOf { it.size })}", Icons.storage, last = false, onClick = { nav.go(Screen.Choose(Kind.LARGE)) }) { Icon(Icons.next, null, Modifier.size(18.dp)) }
-                    InfoRow("Bin", if (bin.isEmpty()) "Empty" else "${bin.size} files, ${bytes(bin.sumOf { it.size })}", Icons.bin, first = false, onClick = { nav.go(Screen.Bin) }) { Icon(Icons.next, null, Modifier.size(18.dp)) }
+                    val change = rememberChange(graph, 7)
+                    InfoRow("What grew", if (change == null) "Shows from tomorrow" else "${signed(change.total)} since ${since(change.since)}", Icons.grew, last = false, onClick = { nav.go(Screen.Grew) }) { Icon(Icons.next, null, Modifier.size(18.dp)) }
+                    InfoRow("Large files", "${scan.large.size} over 100 MB, ${bytes(scan.large.sumOf { it.size })}", Icons.storage, first = false, last = false, onClick = { nav.go(Screen.Choose(Kind.LARGE)) }) { Icon(Icons.next, null, Modifier.size(18.dp)) }
+                    InfoRow("Bin", if (bin.isEmpty()) "Empty" else "${bin.size} files, ${bytes(bin.sumOf { it.size })}", Icons.bin, first = false, last = false, onClick = { nav.go(Screen.Bin) }) { Icon(Icons.next, null, Modifier.size(18.dp)) }
+                    InfoRow("Clean history", "What you got back each month", Icons.clock, first = false, onClick = { nav.go(Screen.History) }) { Icon(Icons.next, null, Modifier.size(18.dp)) }
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     parts.forEachIndexed { i, (name, size) ->

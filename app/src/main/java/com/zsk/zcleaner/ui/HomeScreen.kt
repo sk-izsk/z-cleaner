@@ -104,6 +104,24 @@ fun askFiles(context: Context) {
     runCatching { context.startActivity(own) }.onFailure { context.startActivity(Intent(ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION)) }
 }
 
+@Composable
+fun rememberAskFiles(graph: Graph): () -> Unit {
+    val context = LocalContext.current
+    val old = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { graph.access.refresh() }
+    return {
+        if (Build.VERSION.SDK_INT >= 30) askFiles(context)
+        else old.launch(arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE, Manifest.permission.WRITE_EXTERNAL_STORAGE))
+    }
+}
+
+/** Screens that read files can be opened from outside too, before access was given or after it was taken away. */
+@Composable
+fun NeedsFiles(graph: Graph, nav: Nav, title: String, visits: Int, content: @Composable () -> Unit) {
+    val allow = rememberAskFiles(graph)
+    if (remember(visits) { graph.hasFiles }) content()
+    else Page(title, nav::back) { Blank("Allow file access first", "z-cleaner has no internet permission, so nothing it reads can leave your phone.", "Allow", allow) }
+}
+
 fun askUsage(context: Context) {
     runCatching { context.startActivity(Intent(ACTION_USAGE_ACCESS_SETTINGS, Uri.parse("package:${context.packageName}"))) }
         .onFailure { context.startActivity(Intent(ACTION_USAGE_ACCESS_SETTINGS)) }
@@ -142,7 +160,7 @@ fun HomeScreen(graph: Graph, nav: Nav, settings: Settings, visits: Int) {
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         Box(Modifier.weight(1f)) {
             when (if (home) tab else 0) {
-                1 -> AppsScreen(graph, visits)
+                1 -> AppsScreen(graph, nav, visits)
                 2 -> StorageScreen(graph, nav)
                 else -> CleanScreen(graph, nav, settings, phase, visits)
             }
@@ -300,11 +318,7 @@ private fun HomeTools(graph: Graph, nav: Nav, scan: Scan?, visits: Int, modifier
     val hasUsage = remember(visits) { graph.apps.hasUsage }
     val level by graph.access.level.collectAsStateWithLifecycle()
     val memory = remember(visits) { graph.apps.memory() }
-    val old = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { graph.access.refresh() }
-    val allow = {
-        if (Build.VERSION.SDK_INT >= 30) askFiles(context)
-        else old.launch(arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE, Manifest.permission.WRITE_EXTERNAL_STORAGE))
-    }
+    val allow = rememberAskFiles(graph)
     Column(modifier.verticalScroll(rememberScrollState()).padding(bottom = 12.dp), Arrangement.spacedBy(12.dp)) {
         BigButton(if (hasFiles) "Scan" else "Allow file access") { if (graph.hasFiles) graph.session.start() else allow() }
         val tools = listOf(
@@ -312,6 +326,8 @@ private fun HomeTools(graph: Graph, nav: Nav, scan: Scan?, visits: Int, modifier
             Triple("Duplicates", Icons.dupe, scan?.group(Kind.DUPLICATES)?.size?.let(::bytes)) to Screen.Duplicates,
             Triple("App caches", Icons.cache, scan?.group(Kind.CACHES)?.size?.let(::bytes)) to Screen.Caches,
             Triple("Memory", Icons.memory, "${memory.percent}%") to Screen.Memory,
+            Triple("Swipe to clean", Icons.swipe, null as String?) to Screen.Swipe,
+            Triple("Shrink videos", Icons.shrink, null as String?) to Screen.Shrink,
         )
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             tools.chunked(2).forEach { pair ->

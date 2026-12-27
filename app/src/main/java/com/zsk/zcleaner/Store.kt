@@ -32,6 +32,14 @@ data class Settings(
     /** What the last scan found in the safe group, for the widgets. */
     val safeBytes: Long = -1,
     val files: Long = 0,
+    /** Chat rules, written by [Rule]. */
+    val rules: Set<String> = emptySet(),
+    /** Warn below this many GB. Zero is off. */
+    val low: Long = 0,
+    /** The day of the last warning, so there is one a day at most. */
+    val warned: Long = 0,
+    /** The day the chat rules last ran. */
+    val watched: Long = 0,
 )
 
 class Store(private val context: Context) {
@@ -45,6 +53,10 @@ class Store(private val context: Context) {
     private val root = booleanPreferencesKey("root")
     private val safeBytes = longPreferencesKey("safeBytes")
     private val files = longPreferencesKey("files")
+    private val rules = stringSetPreferencesKey("rules")
+    private val low = longPreferencesKey("low")
+    private val warned = longPreferencesKey("warned")
+    private val watched = longPreferencesKey("watched")
 
     val settings: Flow<Settings> = context.data.data.map(::read)
 
@@ -54,7 +66,7 @@ class Store(private val context: Context) {
         Hue.entries.find { it.name == p[hue] } ?: Hue.SOAP,
         p[never].orEmpty(),
         Schedule.entries.find { it.name == p[schedule] } ?: Schedule.OFF,
-        p[autoClean] ?: false, p[root] ?: false, p[safeBytes] ?: -1, p[files] ?: 0,
+        p[autoClean] ?: false, p[root] ?: false, p[safeBytes] ?: -1, p[files] ?: 0, p[rules].orEmpty(), p[low] ?: 0, p[warned] ?: 0, p[watched] ?: 0,
     )
 
     suspend fun update(change: (Settings) -> Settings) {
@@ -70,6 +82,10 @@ class Store(private val context: Context) {
             p[root] = s.root
             p[safeBytes] = s.safeBytes
             p[files] = s.files
+            p[rules] = s.rules
+            p[low] = s.low
+            p[warned] = s.warned
+            p[watched] = s.watched
         }
     }
 }

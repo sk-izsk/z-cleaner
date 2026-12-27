@@ -120,6 +120,10 @@ object Icons {
     val root = stroke("M9 4 7 20M17 4l-2 16M4 9h16M3.500 15h16")
     val phone = stroke("M8 3h8a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1ZM11 18h2")
     val palette = stroke("M12 3a9 9 0 1 0 0 18c1.500 0 2-1 1.500-2.200-.6-1.500.3-2.800 2-2.800H18a3 3 0 0 0 3-3c0-5.500-4-10-9-10ZM8 12h.01M10 8h.01M15 8h.01")
+    val swipe = stroke("M8 5h8v14H8ZM4 8v8M20 8v8")
+    val shrink = stroke("M4 9h5V4M20 9h-5V4M4 15h5v5M20 15h-5v5")
+    val grew = stroke("M4 17l5-6 4 3 7-8M15 6h5v5")
+    val clock = stroke("M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16ZM12 8v4l3 2")
     val undo = stroke("M8 5 4 9l4 4M4 9h10a5 5 0 0 1 0 10h-3")
 }
 
@@ -297,7 +301,7 @@ private val thumbs = object : LruCache<String, Bitmap>(24_000_000) {
 }
 
 @Composable
-fun Thumb(entry: FileEntry, modifier: Modifier = Modifier, px: Int = 256) {
+fun Thumb(entry: FileEntry, modifier: Modifier = Modifier, px: Int = 256, fit: ContentScale = ContentScale.Crop) {
     val type = Type.of(entry)
     val key = "${entry.path}:${entry.time}:$px"
     val picture by produceState(thumbs.get(key), key) {
@@ -317,7 +321,7 @@ fun Thumb(entry: FileEntry, modifier: Modifier = Modifier, px: Int = 256) {
     }
     Box(modifier.background(MaterialTheme.colorScheme.surfaceContainerHigh), Alignment.Center) {
         val now = picture
-        if (now != null) Image(now.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+        if (now != null) Image(now.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = fit)
         else Icon(type.icon, null, Modifier.size(24.dp), MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

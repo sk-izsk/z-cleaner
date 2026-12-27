@@ -2,6 +2,7 @@ package com.zsk.zcleaner.clean
 
 import android.content.Context
 import android.media.MediaScannerConnection
+import androidx.room.AutoMigration
 import androidx.room.Dao
 import androidx.room.Database
 import androidx.room.Entity
@@ -9,6 +10,10 @@ import androidx.room.Insert
 import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.RoomDatabase
+import com.zsk.zcleaner.Cleaned
+import com.zsk.zcleaner.Kept
+import com.zsk.zcleaner.Measured
+import com.zsk.zcleaner.WatchDao
 import com.zsk.zcleaner.access.Access
 import com.zsk.zcleaner.scan.BIN_DIR
 import com.zsk.zcleaner.scan.Print
@@ -37,13 +42,17 @@ interface BinDao {
     @Query("DELETE FROM Binned WHERE binPath = :binPath") suspend fun forget(binPath: String)
 }
 
-@Database(entities = [Binned::class, Print::class], version = 1)
+@Database(
+    entities = [Binned::class, Print::class, Measured::class, Cleaned::class, Kept::class], version = 2,
+    autoMigrations = [AutoMigration(1, 2)],
+)
 abstract class Db : RoomDatabase() {
     abstract fun bin(): BinDao
     abstract fun prints(): PrintDao
+    abstract fun watch(): WatchDao
 }
 
-class Bin(private val context: Context, private val dao: BinDao, private val access: Access, private val roots: () -> List<String>) {
+class Bin(private val context: Context, private val dao: BinDao, private val access: Access, private val onFreed: suspend (Long) -> Unit, private val roots: () -> List<String>) {
     val items = dao.watch()
 
     suspend fun move(path: String, size: Long): Boolean = withContext(Dispatchers.IO) {
@@ -82,7 +91,7 @@ class Bin(private val context: Context, private val dao: BinDao, private val acc
             val deleted = inBin && file.delete()
             if (deleted || inBin && !file.exists()) dao.forget(item.binPath)
             if (deleted) item.size else 0L
-        }
+        }.also { onFreed(it) }
     }
 
     suspend fun deleteExpired() = delete(dao.older(System.currentTimeMillis() - BIN_DAYS * 86_400_000L))

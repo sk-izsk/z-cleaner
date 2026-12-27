@@ -301,7 +301,7 @@ class MemoryWidget : ZWidget() {
             s.busy == Task.MEMORY -> "Closing apps"
             s.done == Task.MEMORY -> if (s.back > 0) "${bytes(s.back)} back" else "Nothing to close"
             s.adb -> "Tap to free"
-            else -> "Needs ADB"
+            else -> "See recent apps"
         }
         Image(
             ImageProvider(tankBitmap(context, size.width.value, size.height.value, s, line, look.now)), "Memory, ${s.memory.percent} percent in use. $line",
@@ -428,15 +428,15 @@ class StripWidget : ZWidget() {
 }
 
 /** Used, then what can go, then free: three soft pills. Drawn at the size it is shown, so the ends stay round. */
-private fun barBitmap(width: Float, used: Float, safe: Float, c: ColorScheme): Bitmap {
+internal fun barBitmap(width: Float, used: Float, safe: Float, c: ColorScheme): Bitmap {
     val high = 24f
     val wide = maxOf(width * 2, high * 4)
     val bitmap = Bitmap.createBitmap(wide.toInt(), high.toInt(), Bitmap.Config.ARGB_8888)
     val canvas = Canvas(bitmap)
     val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     // A small share still gets a dot, or nobody would see it.
-    val go = if (safe > 0) maxOf(wide * safe, high) else 0f
-    val end = (wide * used).coerceIn(high + go, wide)
+    val go = if (safe > 0) maxOf(wide * safe, high).coerceAtMost(wide) else 0f
+    val end = (wide * used).coerceIn(minOf(high + go, wide), wide)
     fun pill(from: Float, to: Float, ink: Color) {
         if (to - from >= high / 2) canvas.drawRoundRect(from, 0f, to, high, high / 2, high / 2, paint.apply { color = ink.toArgb() })
     }

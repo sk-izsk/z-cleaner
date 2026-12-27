@@ -25,7 +25,14 @@ class AppInfo(
     /** Cache in Android/data. Unknown before Android 12. */
     val sharedCache: Long,
     val lastUsed: Long,
+    /** Since when a use would have been noticed: the install, or the start of Android's record. */
+    val watchedSince: Long = 0,
 )
+
+/** Apps someone added and has not opened for [days], biggest first. New ones, and ones Android has not watched that long, are left out. */
+fun unused(apps: List<AppInfo>, untouchable: Set<String>, days: Int, now: Long): List<AppInfo> =
+    apps.filter { !it.system && !it.frozen && it.pkg !in untouchable && maxOf(it.lastUsed, it.watchedSince) < now - days * 86_400_000L }
+        .sortedByDescending { it.size }
 
 class RunningApp(val pkg: String, val label: String, val bytes: Long, val idle: Boolean)
 
@@ -47,16 +54,26 @@ class Apps(private val context: Context, private val access: Access) {
     fun installed(): Set<String> =
         pm.getInstalledApplications(PackageManager.MATCH_UNINSTALLED_PACKAGES).mapTo(HashSet()) { it.packageName }
 
+    /** Only what can be opened now. */
+    fun present(): Set<String> = pm.getInstalledApplications(0).mapTo(HashSet()) { it.packageName }
+
     fun list(): List<AppInfo> {
-        val used = if (hasUsage) context.getSystemService(UsageStatsManager::class.java)
-            .queryAndAggregateUsageStats(0, System.currentTimeMillis()) else emptyMap()
+        // Asked for the year: left to choose, Android answers with the last month, and an app used before that looks unused.
+        val usage = if (hasUsage) context.getSystemService(UsageStatsManager::class.java)
+            .queryUsageStats(UsageStatsManager.INTERVAL_YEARLY, 0, System.currentTimeMillis()).orEmpty() else emptyList()
+        val used = usage.groupBy { it.packageName }.mapValues { (_, all) ->
+            // A VPN or a player is in use without being opened.
+            all.maxOf { if (Build.VERSION.SDK_INT >= 29) maxOf(it.lastTimeUsed, it.lastTimeVisible, it.lastTimeForegroundServiceUsed) else it.lastTimeUsed }
+        }
+        val since = usage.minOfOrNull { it.firstTimeStamp } ?: System.currentTimeMillis()
         return pm.getInstalledApplications(0).filter { it.packageName != context.packageName }.map { app ->
             val stats = stats(app.packageName)
             val shared = if (stats != null && Build.VERSION.SDK_INT >= 31) stats.externalCacheBytes else 0
             AppInfo(
                 app.packageName, app.loadLabel(pm).toString(), app.flags and ApplicationInfo.FLAG_SYSTEM != 0, !app.enabled,
                 stats?.let { it.appBytes + it.dataBytes } ?: 0, ((stats?.cacheBytes ?: 0) - shared).coerceAtLeast(0), shared,
-                used[app.packageName]?.lastTimeUsed ?: 0,
+                used[app.packageName] ?: 0,
+                try { maxOf(since, pm.getPackageInfo(app.packageName, 0).firstInstallTime) } catch (_: PackageManager.NameNotFoundException) { since },
             )
         }
     }

@@ -80,7 +80,7 @@ class WidgetTest {
         draw("hero_square", HeroWidget(), 180, 176, rest)
         assertTrue(draw("memory", MemoryWidget(), 176, 176, rest).single().endsWith("Tap to free"))
         assertTrue(draw("memory_done", MemoryWidget(), 176, 176, closed).single().endsWith("2.3 GB back"))
-        assertTrue(draw("memory_noadb", MemoryWidget(), 176, 90, rest.copy(adb = false)).single().endsWith("Needs ADB"))
+        assertTrue(draw("memory_noadb", MemoryWidget(), 176, 90, rest.copy(adb = false)).single().endsWith("See recent apps"))
         assertTrue("61%" in draw("buttons", ButtonsWidget(), 176, 176, rest.copy(memory = Memory(61, 100))))
         assertTrue("13 GB" in draw("buttons_done", ButtonsWidget(), 176, 176, cleaned))
         assertTrue("13 GB can go" in draw("strip", StripWidget(), 360, 76, rest))
@@ -93,5 +93,10 @@ class WidgetTest {
         draw("night_memory", MemoryWidget(), 176, 176, rest)
         draw("night_buttons", ButtonsWidget(), 176, 176, rest)
         draw("night_strip", StripWidget(), 360, 76, rest)
+    }
+
+    @Test fun barFitsEveryShare() {
+        // An SD card can hold more clutter than the phone itself is big.
+        for (used in listOf(0f, .5f, 1f)) for (safe in listOf(0f, .001f, .96f, 1f, 3f)) barBitmap(300f, used, safe, androidx.compose.material3.lightColorScheme())
     }
 }

@@ -71,7 +71,7 @@ fun AppIcon(pkg: String, modifier: Modifier = Modifier) {
 private enum class Sort(val title: String) { SIZE("Biggest"), UNUSED("Longest unused"), CACHE("Most cache") }
 
 @Composable
-fun AppsScreen(graph: Graph, visits: Int) {
+fun AppsScreen(graph: Graph, nav: Nav, visits: Int) {
     val context = LocalContext.current
     val c = MaterialTheme.colorScheme
     val scope = rememberCoroutineScope()
@@ -104,6 +104,12 @@ fun AppsScreen(graph: Graph, visits: Int) {
             LazyColumn(Modifier.padding(top = 12.dp), contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp, 0.dp, 16.dp, 24.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 if (!hasUsage) item("usage") {
                     InfoRow("See app sizes", "Allow usage access to measure them", Icons.apps, onClick = { askUsage(context) }) { Icon(Icons.next, null, Modifier.size(18.dp)) }
+                }
+                if (hasUsage && !system) item("unused") {
+                    val idle = remember(apps) { com.zsk.zcleaner.access.unused(apps.orEmpty(), untouchable, 60, System.currentTimeMillis()) }
+                    Box(Modifier.padding(bottom = 9.dp)) {
+                        InfoRow("Unused apps", "${idle.size} not opened for 60 days, ${bytes(idle.sumOf { it.size })}", Icons.clock, onClick = { nav.go(Screen.Unused) }) { Icon(Icons.next, null, Modifier.size(18.dp)) }
+                    }
                 }
                 itemsIndexed(shown, { _, a -> a.pkg }) { i, app ->
                     Column(Modifier.animateItem().clip(rowShape(i == 0, i == shown.lastIndex)).background(c.surfaceContainer)) {

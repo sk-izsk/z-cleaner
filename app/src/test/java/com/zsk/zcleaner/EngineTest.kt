@@ -3,9 +3,17 @@ package com.zsk.zcleaner
 import com.zsk.zcleaner.access.AppInfo
 import com.zsk.zcleaner.access.Apps
 import com.zsk.zcleaner.access.Level
+import com.zsk.zcleaner.access.unused
+import com.zsk.zcleaner.clean.Quality
 import com.zsk.zcleaner.clean.Safety
+import com.zsk.zcleaner.clean.Video
+import com.zsk.zcleaner.clean.place
+import com.zsk.zcleaner.clean.taken
 import com.zsk.zcleaner.scan.*
+import com.zsk.zcleaner.ui.Deck
+import com.zsk.zcleaner.ui.deck
 import com.zsk.zcleaner.ui.pack
+import com.zsk.zcleaner.ui.sharpness
 import java.io.File
 import java.nio.file.Files
 import kotlin.math.hypot
@@ -268,5 +276,82 @@ class EngineTest {
         val circles = pack(listOf(1f, .9f, .8f, .5f, .5f, .4f, .35f, .32f, .32f, .32f, .32f))
         for (i in circles.indices) for (j in 0 until i)
             assertTrue(hypot(circles[i].x - circles[j].x, circles[i].y - circles[j].y) >= circles[i].r + circles[j].r)
+    }
+
+    private fun app(pkg: String, size: Long = 0, used: Long = 0, installed: Long = 0, system: Boolean = false) =
+        AppInfo(pkg, pkg, system, false, size, 0, 0, used, installed)
+
+    @Test fun sizesAreTheSameWithAndWithoutAdb() {
+        val apps = listOf(app("com.whatsapp", 50))
+        val seen = arrayOf(
+            file("DCIM/Camera/a.jpg", 10), file("Download/b.zip", 20), file("c.txt", 1),
+            file("Android/media/com.whatsapp/WhatsApp/Media/WhatsApp Images/i.jpg", 7), file("WhatsApp/Media/WhatsApp Images/o.jpg", 3), file("Telegram/Telegram Video/v.mp4", 4),
+        )
+        val normal = measure(index(*seen), apps, true, 500)
+        val adb = measure(index(*seen, file("Android/data/com.whatsapp/files/x", 1000), file("Android/obb/com.whatsapp/y", 1000)), apps, true, 500)
+        assertEquals(normal, adb)
+        assertEquals(mapOf("total" to 500L, "usage" to 1L, "app:com.whatsapp" to 53L, "dir:DCIM/Camera" to 10L, "dir:Download" to 20L, "dir:" to 1L, "chat:Telegram" to 4L), normal)
+        assertEquals(10L, measure(index(*seen), apps, false, 500)["app:com.whatsapp"])
+    }
+
+    @Test fun growthComparesOnlyWhatWasMeasured() {
+        val mb = 1_000_000L
+        val old = mapOf("total" to 9 * mb, "app:a" to 5 * mb, "dir:X" to 5 * mb, "dir:Y" to 9 * mb, "usage" to 1L)
+        val now = mapOf("total" to 10 * mb, "app:a" to 8 * mb, "app:new" to 2 * mb, "dir:X" to 5 * mb + 1, "usage" to 1L)
+        assertEquals(listOf("app:a" to 3 * mb, "app:new" to 2 * mb, "dir:Y" to -9 * mb), grew(old, now).map { it.name to it.by })
+        assertEquals(listOf("dir:Y"), grew(old - "usage", now).map { it.name })
+        assertEquals(null, baseDay(listOf(10), 7))
+        assertEquals(9L, baseDay(listOf(9, 10), 7))
+        assertEquals(12L, baseDay(listOf(9, 12, 15, 20), 7))
+    }
+
+    @Test fun chatRulesTakeOnlyWhatTheySay() {
+        val day = 86_400_000L
+        val now = 1000 * day
+        val dir = "Android/media/com.whatsapp/WhatsApp/Media/WhatsApp"
+        val found = chats(index(
+            file("$dir Images/old.jpg", time = now - 61 * day), file("$dir Images/new.jpg", time = now - 59 * day), file("$dir Images/undated.jpg", time = 0),
+            file("$dir Video/old.mp4", time = now - 90 * day), file("Telegram/Telegram Images/old.jpg", time = now - 90 * day), file("DCIM/Camera/old.jpg", time = now - 90 * day),
+        ))
+        val rule = Rule.parse("WhatsApp|PHOTO|60")!!
+        assertEquals(listOf("old.jpg"), rule.due(found, emptySet(), now).map { it.entry.name })
+        assertEquals("com.whatsapp", rule.due(found, emptySet(), now).single().entry.path.split('/')[6])
+        assertEquals(2, rule.copy(types = setOf(Type.PHOTO, Type.VIDEO)).due(found, emptySet(), now).size)
+        for (never in listOf("pkg:com.whatsapp", "chat:WhatsApp", "$root/$dir Images")) assertEquals(never, 0, rule.due(found, setOf(never), now).size)
+        assertEquals(rule, Rule.parse(rule.toString()))
+        for (bad in listOf("", "WhatsApp|PHOTO", "WhatsApp||60", "WhatsApp|PHOTO|0", "WhatsApp|PHOTO|x", "WhatsApp|WHAT|60")) assertNull(bad, Rule.parse(bad))
+    }
+
+    @Test fun unusedAppsLeaveNewAndNeededOnes() {
+        val day = 86_400_000L
+        val now = 1000 * day
+        val apps = listOf(app("old", 1, now - 70 * day), app("never", 2), app("fresh", 3, 0, now - day), app("used", 4, now - day), app("sys", 5, system = true), app("keyboard", 6))
+        assertEquals(listOf("never", "old"), unused(apps, setOf("keyboard"), 60, now).map { it.pkg })
+    }
+
+    @Test fun decksAndBlur() {
+        val files = index(
+            file("DCIM/Screenshots/a.jpg", time = 2), file("Pictures/Screenshot_1.png", time = 3), file("DCIM/Camera/c.jpg"), file("Movies/v.mp4", 60_000_000),
+            file("Movies/small.mp4"), file("Android/media/x/v.mp4", 60_000_000), file("DCIM/.hidden/Screenshot_2.png"),
+        )
+        assertEquals(listOf("Screenshot_1.png", "a.jpg"), deck(files, Deck.SHOTS).map { it.name })
+        assertEquals(listOf("c.jpg"), deck(files, Deck.BLURRY).map { it.name })
+        assertEquals(listOf("v.mp4"), deck(files, Deck.VIDEOS).map { it.name })
+        fun grey(v: Int) = v shl 16 or (v shl 8) or v
+        val sharp = IntArray(10_000) { if (it % 100 / 5 % 2 == 0) grey(30) else grey(220) }
+        val soft = IntArray(10_000) { grey((128 + 90 * sin(it % 100 / 16.0)).toInt()) }
+        assertTrue(sharpness(sharp, 100, 100) > 45)
+        assertTrue(sharpness(soft, 100, 100) < 45)
+    }
+
+    @Test fun videoFactsAreRead() {
+        assertEquals(1_706_702_400_000, taken("20240131T120000.000Z"))
+        assertNull(taken("19040101T000000.000Z"))
+        assertNull(taken(null))
+        assertEquals(12.5f to -78.25f, place("+12.5000-078.2500/"))
+        assertNull(place(null))
+        val video = Video(file("v.mp4", 100_000_000), 60_000)
+        assertEquals(100_000_000 - 46_500_000L, video.saves(Quality.HIGH))
+        assertEquals(0, Video(file("v.mp4", 50_000_000), 60_000).saves(Quality.HIGH))
     }
 }

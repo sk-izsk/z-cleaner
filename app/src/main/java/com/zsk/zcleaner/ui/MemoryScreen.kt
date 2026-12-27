@@ -66,7 +66,8 @@ fun MemoryScreen(graph: Graph, nav: Nav) {
         val now = withContext(Dispatchers.IO) { graph.apps.running() }
         apps = now
         // Only at first: closing one app must not tick the ones left out.
-        if (turn == 0) picked = now.filter { it.idle }.mapTo(HashSet()) { it.pkg }
+        val idle = now.filter { it.idle }.mapTo(HashSet()) { it.pkg }
+        picked = if (turn == 0) idle else picked intersect idle
     }
     val idle = apps.orEmpty().filter { it.idle }
     val busy = apps.orEmpty().filter { !it.idle }

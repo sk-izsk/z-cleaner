@@ -3,6 +3,7 @@ package com.zsk.zcleaner.widget
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import androidx.core.app.NotificationCompat
@@ -27,18 +28,21 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 
 private const val CHANNEL = "clean"
+private const val LOW = 5
+private const val RULES = 6
 
 fun openApp(context: Context, screen: String? = null): Intent =
     Intent(context, MainActivity::class.java).putExtra("open", screen)
         .setAction("open.$screen").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 
+/** Appended, not kept: a tap while the last run is just ending would be dropped, and its widget would wait forever. */
 fun quickClean(context: Context) = WorkManager.getInstance(context).enqueueUniqueWork(
-    "quick", ExistingWorkPolicy.KEEP,
+    "quick", ExistingWorkPolicy.APPEND_OR_REPLACE,
     OneTimeWorkRequestBuilder<QuickClean>().setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST).build(),
 )
 
 fun quickClose(context: Context) = WorkManager.getInstance(context).enqueueUniqueWork(
-    "close", ExistingWorkPolicy.KEEP,
+    "close", ExistingWorkPolicy.APPEND_OR_REPLACE,
     OneTimeWorkRequestBuilder<QuickClose>().setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST).build(),
 )
 
@@ -82,6 +86,42 @@ class QuickClose(context: Context, params: WorkerParameters) : CoroutineWorker(c
     override suspend fun getForegroundInfo() = ForegroundInfo(2, note(applicationContext, "Closing idle apps", null))
 }
 
+/** Runs four times a day, whether or not there is ADB. The heavy part runs once a day. */
+fun keepWatch(context: Context) {
+    WorkManager.getInstance(context).enqueueUniquePeriodicWork(
+        "watch", ExistingPeriodicWorkPolicy.KEEP,
+        PeriodicWorkRequestBuilder<Watching>(6, TimeUnit.HOURS)
+            .setConstraints(Constraints.Builder().setRequiresBatteryNotLow(true).build()).build(),
+    )
+}
+
+class Watching(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
+    override suspend fun doWork(): Result {
+        val graph = applicationContext.graph
+        val settings = graph.store.settings.first()
+        val free = android.os.StatFs(android.os.Environment.getDataDirectory().path).availableBytes
+        val today = java.time.LocalDate.now().toEpochDay()
+        if (settings.low > 0 && free < settings.low * 1_000_000_000 && settings.warned != today) {
+            graph.store.update { it.copy(warned = today) }
+            notify(applicationContext, "Only ${bytes(free)} free", "You asked to hear below ${settings.low} GB.", id = LOW, clean = graph.hasFiles)
+        }
+        if (!graph.hasFiles) return Result.success()
+        graph.bin.deleteExpired()
+        val moved = graph.watch.daily()
+        if (moved.isNotEmpty())
+            notify(applicationContext, "${bytes(moved.values.sum())} of old chat media in the bin", moved.keys.joinToString() + ". You can put it back for 30 days.", "bin", RULES)
+        return Result.success()
+    }
+}
+
+/** The Clean button on the low space warning. */
+class CleanReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        NotificationManagerCompat.from(context).cancel(LOW)
+        quickClean(context)
+    }
+}
+
 class Scheduled(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
         val graph = applicationContext.graph
@@ -99,16 +139,19 @@ class Scheduled(context: Context, params: WorkerParameters) : CoroutineWorker(co
     }
 }
 
-private fun note(context: Context, title: String, text: String?) = NotificationCompat.Builder(context, CHANNEL)
+internal fun note(context: Context, title: String, text: String?, screen: String? = null, clean: Boolean = false) = NotificationCompat.Builder(context, CHANNEL)
     .also {
         context.getSystemService(NotificationManager::class.java)
             .createNotificationChannel(NotificationChannel(CHANNEL, "Cleaning", NotificationManager.IMPORTANCE_LOW))
     }
     .setSmallIcon(R.drawable.ic_clean).setContentTitle(title).setContentText(text).setAutoCancel(true)
-    .setContentIntent(PendingIntent.getActivity(context, 0, openApp(context), PendingIntent.FLAG_IMMUTABLE)).build()
+    .setContentIntent(PendingIntent.getActivity(context, 0, openApp(context, screen), PendingIntent.FLAG_IMMUTABLE))
+    .also {
+        if (clean) it.addAction(R.drawable.ic_clean, "Clean", PendingIntent.getBroadcast(context, 0, Intent(context, CleanReceiver::class.java), PendingIntent.FLAG_IMMUTABLE))
+    }.build()
 
 @android.annotation.SuppressLint("MissingPermission")
-private fun notify(context: Context, title: String, text: String?) {
+internal fun notify(context: Context, title: String, text: String?, screen: String? = null, id: Int = 1, clean: Boolean = false) {
     val manager = NotificationManagerCompat.from(context)
-    if (manager.areNotificationsEnabled()) manager.notify(1, note(context, title, text))
+    if (manager.areNotificationsEnabled()) manager.notify(id, note(context, title, text, screen, clean))
 }

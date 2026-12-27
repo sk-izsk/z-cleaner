@@ -23,6 +23,8 @@ class CleanResult(
     val binned: Long,
     val gone: Set<String>,
     val notes: List<String>,
+    /** Freed and binned bytes of each kind, for the history. */
+    val kinds: Map<Kind, Pair<Long, Long>> = emptyMap(),
 )
 
 /** Every deletion in the app goes through [clean]. */
@@ -43,8 +45,10 @@ class Cleaner(private val graph: Graph) {
         var freed = 0L
         var binned = 0L
         var refused = 0
+        val kinds = LinkedHashMap<Kind, Pair<Long, Long>>()
         for (group in groups) {
             onKind(group.kind)
+            val before = freed to binned
             val hidden = ArrayList<Node>()
             val leaves = group.root.leaves().filter { it.key in picked && it.key != group.kind.name && !isNever(never, it.key, it.pkg) }.toList()
             for (node in leaves) {
@@ -89,9 +93,10 @@ class Cleaner(private val graph: Graph) {
                     onFreed(freed)
                 }
             }
+            kinds[group.kind] = freed - before.first to binned - before.second
         }
         if (refused > 0) notes += "$refused ${if (refused == 1) "item was" else "items were"} left alone because they changed or are protected."
-        CleanResult(freed, binned, gone, notes)
+        CleanResult(freed, binned, gone, notes, kinds)
     }
 
     private suspend fun stillThere(path: String) =
