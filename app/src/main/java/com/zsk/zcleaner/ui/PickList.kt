@@ -43,19 +43,19 @@ import com.zsk.zcleaner.scan.SHARED_ALL
 
 private class Line(val node: Node, val depth: Int, val open: Boolean, val never: Boolean = false)
 
-private fun lines(nodes: List<Node>, open: Set<String>, depth: Int = 0): List<Line> = nodes.flatMap { node ->
+private fun lines(nodes: List<Node>, open: Set<String>, never: Boolean, depth: Int = 0): List<Line> = nodes.flatMap { node ->
     val isOpen = node.key in open
     listOf(Line(node, depth, isOpen)) +
-        (if (isOpen) lines(node.children, open, depth + 1) + Line(node, depth + 1, false, never = true) else emptyList())
+        (if (isOpen) lines(node.children, open, never, depth + 1) + listOfNotNull(if (never) Line(node, depth + 1, false, never = true) else null) else emptyList())
 }
 
-/** The same list for every kind of clutter: tick at any depth, open as deep as it goes. */
+/** The same list for every kind of clutter: tick at any depth, open as deep as it goes. Files of another device have no [onNever] and no preview. */
 @Composable
-fun PickList(root: Node, picked: Set<String>, padding: PaddingValues, onToggle: (Node) -> Unit, onSet: (Boolean) -> Unit, onNever: (Node) -> Unit) {
+fun PickList(root: Node, picked: Set<String>, padding: PaddingValues, onToggle: (Node) -> Unit, onSet: (Boolean) -> Unit, onNever: ((Node) -> Unit)?) {
     val context = LocalContext.current
     val c = MaterialTheme.colorScheme
     var open by rememberSaveable { mutableStateOf(emptyList<String>()) }
-    val rows = remember(root, open) { lines(root.children, open.toSet()) }
+    val rows = remember(root, open) { lines(root.children, open.toSet(), onNever != null) }
     Column {
         Row(Modifier.padding(start = 24.dp, end = 16.dp, bottom = 12.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
@@ -73,7 +73,7 @@ fun PickList(root: Node, picked: Set<String>, padding: PaddingValues, onToggle: 
                 if (line.never) {
                     Row(
                         Modifier.animateItem().fillMaxWidth().clip(shape).background(c.surfaceContainer.copy(alpha = .55f))
-                            .clickable { onNever(node) }.heightIn(min = 52.dp).padding(start = indent, end = 16.dp),
+                            .clickable { onNever?.invoke(node) }.heightIn(min = 52.dp).padding(start = indent, end = 16.dp),
                         Arrangement.spacedBy(14.dp), Alignment.CenterVertically,
                     ) {
                         Icon(Icons.lock, null, Modifier.padding(horizontal = 6.dp).size(18.dp), c.primary)
@@ -94,8 +94,8 @@ fun PickList(root: Node, picked: Set<String>, padding: PaddingValues, onToggle: 
                     ) { Tick(state) }
                     Row(
                         Modifier.weight(1f).fillMaxHeight().combinedClickable(
-                            onLongClickLabel = if (node.key.startsWith("/")) "Preview" else null,
-                            onLongClick = { if (node.isLeaf && node.key.startsWith("/")) preview(context, node.key.removeSuffix("/")) },
+                            onLongClickLabel = if (onNever != null && node.key.startsWith("/")) "Preview" else null,
+                            onLongClick = { if (onNever != null && node.isLeaf && node.key.startsWith("/")) preview(context, node.key.removeSuffix("/")) },
                             onClickLabel = if (node.isLeaf) null else if (line.open) "Close" else "Open",
                         ) {
                             if (node.isLeaf && node.key == SHARED_ALL) onToggle(node)

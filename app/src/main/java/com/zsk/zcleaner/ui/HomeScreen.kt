@@ -119,7 +119,7 @@ fun rememberAskFiles(graph: Graph): () -> Unit {
 fun NeedsFiles(graph: Graph, nav: Nav, title: String, visits: Int, content: @Composable () -> Unit) {
     val allow = rememberAskFiles(graph)
     if (remember(visits) { graph.hasFiles }) content()
-    else Page(title, nav::back) { Blank("Allow file access first", "z-cleaner has no internet permission, so nothing it reads can leave your phone.", "Allow", allow) }
+    else Page(title, nav::back) { Blank("Allow file access first", "z-cleaner sends nothing to the internet. What it reads stays on your phone.", "Allow", allow) }
 }
 
 fun askUsage(context: Context) {
@@ -347,7 +347,7 @@ private fun HomeTools(graph: Graph, nav: Nav, scan: Scan?, visits: Int, modifier
             }
         }
         when {
-            !hasFiles -> InfoRow("Why file access", "z-cleaner has no internet permission, so nothing it reads can leave your phone.", Icons.lock)
+            !hasFiles -> InfoRow("Why file access", "z-cleaner sends nothing to the internet. What it reads stays on your phone.", Icons.lock)
             !hasUsage -> InfoRow("See app sizes", "Allow usage access to measure caches", Icons.apps, onClick = { askUsage(context) }) { Icon(Icons.next, null, Modifier.size(20.dp)) }
             else -> InfoRow(
                 "Clean deeper",

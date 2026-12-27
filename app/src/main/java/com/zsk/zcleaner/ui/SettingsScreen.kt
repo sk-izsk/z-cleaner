@@ -119,13 +119,18 @@ fun SettingsScreen(graph: Graph, nav: Nav, s: Settings) {
 
             Label("More")
             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                InfoRow("Access", "ADB, root and auto-tap", Icons.plug, last = false, onClick = { nav.go(Screen.Access) }) { Icon(Icons.next, null, Modifier.size(18.dp)) }
+                InfoRow("Other devices", "Clean another phone or a TV over Wi-Fi", Icons.tv, last = false, onClick = { nav.go(Screen.Devices) }) { Icon(Icons.next, null, Modifier.size(18.dp)) }
+                InfoRow("Access", "ADB, root and auto-tap", Icons.plug, first = false, last = false, onClick = { nav.go(Screen.Access) }) { Icon(Icons.next, null, Modifier.size(18.dp)) }
                 InfoRow(
                     "Thanks to SD Maid SE", "z-cleaner reuses its app database, cache rules, chat paths and photo comparison. By d4rken and contributors, GPL-3.0.",
                     Icons.spark, first = false, last = false, onClick = { open("https://github.com/d4rken-org/sdmaid-se") },
                 ) { Icon(Icons.next, null, Modifier.size(18.dp)) }
                 InfoRow(
-                    "Source code", "z-cleaner ${BuildConfig.VERSION_NAME}, GPL-3.0. No ads, no tracking, no internet permission.",
+                    "Thanks to Tellyscope, CleanMyTV and Kadb", "Other devices follows Tellyscope (GPL-3.0), uses the TV lists of CleanMyTV and cleanyourtv (MIT), and connects with Kadb (Apache 2.0).",
+                    Icons.tv, first = false, last = false, onClick = { open("https://github.com/man15h/tellyscope") },
+                ) { Icon(Icons.next, null, Modifier.size(18.dp)) }
+                InfoRow(
+                    "Source code", "z-cleaner ${BuildConfig.VERSION_NAME}, GPL-3.0. No ads, no tracking, nothing sent to the internet.",
                     Icons.log, first = false, onClick = { open("https://github.com/sk-izsk/z-cleaner") },
                 ) { Icon(Icons.next, null, Modifier.size(18.dp)) }
             }

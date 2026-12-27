@@ -79,10 +79,6 @@ val bestFirst: Comparator<DupePhoto> =
         .thenBy { it.entry.time }.thenBy { it.entry.path.length }.thenBy { it.entry.path }
 
 class Duplicates(private val dao: PrintDao) {
-    private fun candidates(index: Index) = index.files.filter {
-        it.size > 10_000 && Type.of(it) != Type.OTHER && "/Android/data/" !in it.path && "/Android/obb/" !in it.path && "/." !in it.path
-    }
-
     suspend fun exact(index: Index): List<DupeSet> = withContext(Dispatchers.IO) {
         val known = dao.all().associateBy { it.path }
         val fresh = ArrayList<Print>()
@@ -153,6 +149,10 @@ class Duplicates(private val dao: PrintDao) {
     }
 
     companion object {
+        fun candidates(index: Index) = index.files.filter {
+            it.size > 10_000 && Type.of(it) != Type.OTHER && "/Android/data/" !in it.path && "/Android/obb/" !in it.path && "/." !in it.path
+        }
+
         fun groupAlike(prints: List<Pair<FileEntry, Print>>): List<DupeSet> {
             val left = ArrayList(prints.sortedBy { it.first.path })
             val sets = ArrayList<DupeSet>()

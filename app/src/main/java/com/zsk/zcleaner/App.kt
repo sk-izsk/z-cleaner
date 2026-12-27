@@ -13,6 +13,7 @@ import com.zsk.zcleaner.clean.Cleaner
 import com.zsk.zcleaner.clean.Db
 import com.zsk.zcleaner.widget.keepWatch
 import com.zsk.zcleaner.widget.refreshWidgets
+import com.zsk.zcleaner.remote.Remote
 import com.zsk.zcleaner.scan.Duplicates
 import com.zsk.zcleaner.scan.Scanner
 import java.io.File
@@ -58,6 +59,7 @@ class Graph(val app: Application) {
     val scanner = Scanner(app, this)
     val cleaner = Cleaner(this)
     val session = Session(this)
+    val remote = Remote(this)
 
     /** Done once Shizuku or root, if there, has answered. */
     val ready = scope.launch { if (store.settings.first().root) access.askRoot() else access.settle() }

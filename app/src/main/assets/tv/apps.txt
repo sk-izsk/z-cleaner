@@ -1,0 +1,82 @@
+# From the TV lists of CleanMyTV by wingedpanther and cleanyourtv by Gathin (MIT, see LICENSE.txt here).
+com.android.adservices.api # Privacy Sandbox ad services
+com.android.backupconfirm # backup confirmation dialogs
+com.android.bips # default print service
+com.android.bluetoothmidiservice # Bluetooth MIDI
+com.android.calculator2 # Calculator
+com.android.camera2 # Camera, no camera on this box
+com.android.companiondevicemanager # WearOS pairing
+com.android.cts.ctsshim # Android test shim
+com.android.cts.priv.ctsshim # Android test shim
+com.android.dreams.basic # basic "Colors" screensaver
+com.android.dynsystem # Dynamic System Updates
+com.android.federatedcompute.services # federated learning
+com.android.gallery3d # Gallery
+com.android.health.connect.backuprestore # Health Connect backup
+com.android.healthconnect.controller # Health Connect
+com.android.hotspot2.osulogin # Passpoint sign-in
+com.android.htmlviewer # internal HTML viewer
+com.android.localtransport # local backup transport
+com.android.managedprovisioning # work-profile setup
+com.android.musicfx # audio effects panel
+com.android.nearby.halfsheet # Nearby pairing pop-up
+com.android.ondevicepersonalization.services # on-device ad personalisation
+com.android.pacprocessor # proxy auto-config: keep it if your network uses a proxy
+com.android.printspooler # no printer attached to a TV
+com.android.providers.blockednumber # blocked numbers, for phone calls
+com.android.providers.calendar # calendar provider
+com.android.providers.contacts # contacts provider
+com.android.providers.userdictionary # user dictionary
+com.android.proxyhandler # proxy settings: keep it if your network uses a proxy
+com.android.se # Secure Element, for eSIM and NFC payments
+com.android.settings.intelligence # the search box inside Settings; the menus still work
+com.android.sharedstoragebackup # shared-storage backup transport
+com.android.soundpicker # ringtone and sound picker
+com.android.toofifi # FeituHtc cast receiver hub, starts itself with a welcome screen
+com.android.tv.feedbackconsent # TV feedback consent dialog
+com.android.wallpaperbackup # wallpaper backup
+com.android.wallpapercropper # wallpaper cropper
+com.google.android.apps.searchlite.overlay # Google Go search overlay
+com.google.android.feedback # Google feedback bug reporter
+com.google.android.leanbacklauncher.partnercustomizer # partner rows and channels in the stock launcher
+com.google.android.marvin.talkback # TalkBack screen reader: keep it if anyone uses it
+com.google.android.onetimeinitializer # first-setup leftover
+com.google.android.partnersetup # Google partner setup / RLZ pings
+com.google.android.play.games # Google Play Games app and sync
+com.google.android.sss.authbridge # Second Screen Setup auth bridge
+com.google.android.syncadapters.calendar # calendar sync, no calendar app on a TV
+com.google.android.syncadapters.contacts # Google Contacts sync
+com.google.android.tts # speech for accessibility: keep it if TalkBack is on
+com.google.android.tungsten.setupwraith # its recovery screen otherwise takes over Home
+com.google.android.tv.bugreportsender # bug report uploader
+com.google.android.tvrecommendations # sponsored and recommendation rows on the stock Home
+com.google.android.youtube.tvmusic # YouTube Music stub app
+com.mediatek.tv.retaildemo # retail demo mode
+com.mitv.tvhome.atv # PatchWall
+com.mitv.tvhome.michannel # PatchWall channels on the Google TV home
+com.mitv.tvhome.mitvplus # Xiaomi TV+
+com.miui.tv.analytics # TV usage statistics
+com.netflix.mediaclient # the phone Netflix app, which doesn't work here
+com.softwinner.agingdragonbox # factory burn-in agent
+com.softwinner.awlivetv # Live TV tuner screen; this model has no tuner
+com.softwinner.dragonatt # Allwinner factory test tool
+com.softwinner.provision # first setup: turn it back on before a factory reset
+com.softwinner.screenshot # Quick Settings screenshot tile
+com.softwinner.settingsassist # settings helper for firmware updates
+com.softwinner.settingssetup # first setup: turn it back on before a factory reset
+com.softwinner.theme.color # Allwinner theme overlay
+com.softwinner.update # firmware updates: turn it back on to check for one
+com.sony.dtv.demosupport # retail demo support
+com.sony.dtv.demosystemsupport # retail demo system support
+com.sony.dtv.multiscreendemo # shop-mode demo
+com.sony.dtv.promos # My BRAVIA promos
+com.sony.dtv.smarthelp # Sony help tile
+com.sony.dtv.sonyselect # Sony Select app store and promo tile
+com.xiaomi.mimusic2 # Mi Music
+com.xiaomi.mitv.tvmanager # "TV Manager" cleaner
+com.xiaomi.mitv.updateservice # firmware updates: turn it back on to check for one
+com.xiaomi.statistic # statistics upload
+com.xm.webcontent # promo web pages, also fetches screensaver ads
+tv.anoki.acr.anokiacroptin # recognises what's on screen and reports it
+tv.samba.ssm # Samba TV: recognises what's on screen and reports it
+tv.samba.ssm.ui # Samba TV opt-in and privacy screens

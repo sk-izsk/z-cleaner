@@ -13,6 +13,7 @@ import android.os.Process as OsProcess
 import android.os.storage.StorageManager
 import android.provider.Settings
 import android.telecom.TelecomManager
+import com.zsk.zcleaner.remote.Protected
 
 class AppInfo(
     val pkg: String,
@@ -27,6 +28,8 @@ class AppInfo(
     val lastUsed: Long,
     /** Since when a use would have been noticed: the install, or the start of Android's record. */
     val watchedSince: Long = 0,
+    /** A preinstalled app that was uninstalled. It is still in the system image and can come back. */
+    val removed: Boolean = false,
 )
 
 /** Apps someone added and has not opened for [days], biggest first. New ones, and ones Android has not watched that long, are left out. */
@@ -78,6 +81,10 @@ class Apps(private val context: Context, private val access: Access) {
         }
     }
 
+    fun removed(): List<AppInfo> = pm.getInstalledApplications(PackageManager.MATCH_UNINSTALLED_PACKAGES)
+        .filter { it.flags and ApplicationInfo.FLAG_SYSTEM != 0 && it.flags and ApplicationInfo.FLAG_INSTALLED == 0 }
+        .map { AppInfo(it.packageName, it.loadLabel(pm).toString(), true, false, 0, 0, 0, 0, removed = true) }
+
     private fun stats(pkg: String) = try {
         if (hasUsage) context.getSystemService(StorageStatsManager::class.java)
             .queryStatsForPackage(StorageManager.UUID_DEFAULT, pkg, OsProcess.myUserHandle()) else null
@@ -126,14 +133,23 @@ class Apps(private val context: Context, private val access: Access) {
     }
 
     suspend fun freeze(pkg: String, on: Boolean): Boolean {
-        if (on && pkg in untouchable()) return false
+        if (on && needed(pkg)) return false
         return if (on) access.run("pm", "disable-user", "--user", "${access.user}", pkg, timeout = 20).ok
         else access.run("pm", "enable", "--user", "${access.user}", pkg, timeout = 20).ok
     }
 
+    private fun needed(pkg: String): Boolean {
+        val system = try { pm.getApplicationInfo(pkg, 0).flags and ApplicationInfo.FLAG_SYSTEM != 0 } catch (_: PackageManager.NameNotFoundException) { return true }
+        return Protected.keeps(pkg, untouchable(), system)
+    }
+
+    suspend fun stop(pkg: String): Boolean = !needed(pkg) && access.run("am", "force-stop", "--user", "${access.user}", pkg, timeout = 20).ok
+
     /** For preinstalled apps: gone for this person, still in the system image. */
     suspend fun removeForUser(pkg: String): Boolean =
-        pkg !in untouchable() && access.run("pm", "uninstall", "--user", "${access.user}", pkg).ok
+        !needed(pkg) && access.run("pm", "uninstall", "--user", "${access.user}", pkg).ok
+
+    suspend fun bringBack(pkg: String): Boolean = access.run("cmd", "package", "install-existing", "--user", "${access.user}", pkg).text.contains("installed for user")
 
     companion object {
         private val lruLine = Regex("#\\d+: (\\S+).*?\\s(\\d+):([\\w.]+)\\S*/(\\S+)")
