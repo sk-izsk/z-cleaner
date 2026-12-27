@@ -16,7 +16,8 @@ object Safety {
     private val privateCache = Regex("/data/(?:user/\\d+|data)/[A-Za-z][\\w.]*/(?:cache|code_cache)/[^/]+")
     private val systemLog = Regex("/data/(?:tombstones|anr|system/dropbox)/[^/]+")
 
-    fun isProtected(rel: String) = rel.trim('/').lowercase() in keep
+    /** Syncthing stops syncing a folder that has lost its empty .stfolder. */
+    fun isProtected(rel: String) = rel.trim('/').lowercase().let { it in keep || it.substringAfterLast('/') == ".stfolder" }
 
     /** [path] ends with a slash for an empty folder. */
     fun allowed(path: String, kind: Kind, roots: List<String>, installed: Set<String>, apps: List<ChatApp> = ChatApp.all): Boolean {

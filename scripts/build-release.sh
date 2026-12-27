@@ -7,7 +7,7 @@ if [ ! -s keystore.properties ]; then
  exit 1
 fi
 VERSION=$(sed -n 's/.*versionName = "\(.*\)"/\1/p' app/build.gradle.kts)
-APK="z-cleaner-$VERSION.apk"
+APK="z-helm-$VERSION.apk"
 ./scripts/build-apk.sh :app:testDebugUnitTest :app:assembleRelease "$@"
 cp app/build/outputs/apk/release/app-release.apk "dist/$APK"
 JAVA_HOME="${JAVA_HOME:-/Volumes/Mac Mini 1tb Ext/Projects/Dev-Tools/jdk17}" "${ANDROID_HOME:-/Volumes/Mac Mini 1tb Ext/Projects/Dev-Tools/android-sdk}/build-tools/36.0.0/apksigner" verify --print-certs "dist/$APK"

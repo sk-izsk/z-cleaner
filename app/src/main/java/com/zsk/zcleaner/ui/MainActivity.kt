@@ -20,6 +20,7 @@ import androidx.navigation3.ui.NavDisplay
 import com.zsk.zcleaner.BuildConfig
 import com.zsk.zcleaner.graph
 import com.zsk.zcleaner.scan.Kind
+import com.zsk.zcleaner.scan.Type
 import com.zsk.zcleaner.widget.refreshWidgets
 import java.io.File
 import kotlinx.coroutines.launch
@@ -29,6 +30,7 @@ sealed interface Screen {
     data class Choose(val kind: Kind) : Screen
     data object Caches : Screen
     data object Chats : Screen
+    data class Files(val type: Type) : Screen
     data object Duplicates : Screen
     data object Memory : Screen
     data object Access : Screen
@@ -38,6 +40,7 @@ sealed interface Screen {
     data object History : Screen
     data object Rules : Screen
     data object Folders : Screen
+    data class Far(val id: String) : Screen
     data object Swipe : Screen
     data object Unused : Screen
     data object Shrink : Screen
@@ -45,7 +48,7 @@ sealed interface Screen {
 
 class Nav : ViewModel() {
     val stack = mutableStateListOf<Screen>(Screen.Home)
-    /** 0 Clean, 1 Apps, 2 Storage. */
+    /** 0 Clean, 1 Apps, 2 Storage, 3 Devices. */
     val tab = mutableIntStateOf(0)
 
     fun go(screen: Screen) { if (stack.lastOrNull() != screen) stack += screen }
@@ -57,7 +60,7 @@ class Nav : ViewModel() {
 
     fun open(name: String?) {
         if (name == null || name == "null") return
-        home(if (name == "storage") 2 else 0)
+        home(when (name) { "storage" -> 2; "devices" -> 3; else -> 0 })
         when (name) {
             "chats" -> go(Screen.Chats)
             "duplicates" -> go(Screen.Duplicates)
@@ -67,6 +70,7 @@ class Nav : ViewModel() {
             "history" -> go(Screen.History)
             "rules" -> go(Screen.Rules)
             "folders" -> go(Screen.Folders)
+            "access" -> go(Screen.Access)
             "swipe" -> go(Screen.Swipe)
             "unused" -> go(Screen.Unused)
             "shrink" -> go(Screen.Shrink)
@@ -103,6 +107,7 @@ class MainActivity : ComponentActivity() {
                     entry<Screen.Home> { HomeScreen(graph, nav, s, visits.intValue) }
                     entry<Screen.Choose> { to -> NeedsFiles(graph, nav, "Clean", visits.intValue) { ChooseScreen(graph, nav, to.kind) } }
                     entry<Screen.Caches> { NeedsFiles(graph, nav, "App caches", visits.intValue) { CachesScreen(graph, nav, visits.intValue) } }
+                    entry<Screen.Files> { to -> NeedsFiles(graph, nav, to.type.label, visits.intValue) { TypeScreen(graph, nav, s, to.type) } }
                     entry<Screen.Chats> { NeedsFiles(graph, nav, "Chat media", visits.intValue) { ChatsScreen(graph, nav, s) } }
                     entry<Screen.Duplicates> { NeedsFiles(graph, nav, "Duplicates", visits.intValue) { DuplicatesScreen(graph, nav, s) } }
                     entry<Screen.Memory> { MemoryScreen(graph, nav) }
@@ -113,6 +118,7 @@ class MainActivity : ComponentActivity() {
                     entry<Screen.History> { HistoryScreen(graph, nav) }
                     entry<Screen.Rules> { NeedsFiles(graph, nav, "Chat rules", visits.intValue) { RulesScreen(graph, nav, s) } }
                     entry<Screen.Folders> { NeedsFiles(graph, nav, "Watched folders", visits.intValue) { FoldersScreen(graph, nav, s) } }
+                    entry<Screen.Far> { to -> FarScreen(graph, nav, to.id, visits.intValue) }
                     entry<Screen.Swipe> { NeedsFiles(graph, nav, "Swipe to clean", visits.intValue) { SwipeScreen(graph, nav, s) } }
                     entry<Screen.Unused> { UnusedScreen(graph, nav, visits.intValue) }
                     entry<Screen.Shrink> { NeedsFiles(graph, nav, "Shrink videos", visits.intValue) { ShrinkScreen(graph, nav, s) } }
@@ -129,6 +135,7 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         graph.access.refresh()
+        graph.scope.launch { graph.access.again() }
         visits.intValue++
     }
 

@@ -4,6 +4,7 @@ import android.content.Intent
 import android.net.Uri
 import android.text.format.DateUtils
 import android.util.LruCache
+import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -50,6 +51,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.zsk.zcleaner.Graph
 import com.zsk.zcleaner.access.AppInfo
 import com.zsk.zcleaner.access.Level
+import com.zsk.zcleaner.remote.Protected
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -81,7 +83,13 @@ fun AppsScreen(graph: Graph, nav: Nav, visits: Int) {
     var system by rememberSaveable { mutableStateOf(false) }
     var open by rememberSaveable { mutableStateOf<String?>(null) }
     var removing by remember { mutableStateOf<AppInfo?>(null) }
-    val apps by produceState<List<AppInfo>?>(null, visits, turn) { value = withContext(Dispatchers.IO) { graph.apps.list() } }
+    val apps by produceState<List<AppInfo>?>(null, visits, turn) { value = withContext(Dispatchers.IO) { graph.apps.list() + graph.apps.removed() } }
+    fun act(step: suspend () -> Boolean) {
+        scope.launch {
+            Toast.makeText(context, if (step()) "Done" else "Android refused that", Toast.LENGTH_SHORT).show()
+            turn++
+        }
+    }
     val hasUsage = remember(visits) { graph.apps.hasUsage }
     val untouchable = remember(visits) { graph.apps.untouchable() }
     val shown = remember(apps, sort, system) {
@@ -121,19 +129,26 @@ fun AppsScreen(graph: Graph, nav: Nav, visits: Int) {
                             Column(Modifier.weight(1f)) {
                                 Text(app.label, style = MaterialTheme.typography.titleMedium, color = c.onSurface)
                                 val used = if (app.lastUsed == 0L) "Not used lately" else "Used ${DateUtils.getRelativeTimeSpanString(app.lastUsed).toString().replaceFirstChar { it.lowercase() }}"
-                                Text(if (app.frozen) "Frozen" else used, color = c.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                                Text(if (app.removed) "Uninstalled" else if (app.frozen) "Frozen" else used, color = c.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                             }
                             Text(bytes(if (sort == Sort.CACHE) app.privateCache + app.sharedCache else app.size), color = c.onSurface, style = MaterialTheme.typography.titleSmall)
                         }
                         AnimatedVisibility(open == app.pkg) {
                             FlowRow(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 14.dp), Arrangement.spacedBy(8.dp), Arrangement.spacedBy(8.dp)) {
+                                if (app.removed) {
+                                    if (level == Level.NORMAL) Text("Connect ADB or root to bring it back.", color = c.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+                                    else SmallButton("Bring back") { act { graph.apps.bringBack(app.pkg) } }
+                                    return@FlowRow
+                                }
                                 SmallButton("App info and cache") { openInfo(context, app.pkg) }
                                 if (!app.system) SmallButton("Uninstall") {
                                     context.startActivity(Intent(Intent.ACTION_DELETE, Uri.parse("package:${app.pkg}")))
                                 }
-                                if (level != Level.NORMAL && app.pkg !in untouchable) {
-                                    SmallButton(if (app.frozen) "Unfreeze" else "Freeze") { scope.launch { graph.apps.freeze(app.pkg, !app.frozen); turn++ } }
-                                    if (app.system) SmallButton("Remove for me") { removing = app }
+                                val needed = Protected.keeps(app.pkg, untouchable, app.system)
+                                if (level != Level.NORMAL && (!needed || app.frozen)) {
+                                    if (!app.frozen) SmallButton("Force stop") { act { graph.apps.stop(app.pkg) } }
+                                    SmallButton(if (app.frozen) "Unfreeze" else "Freeze") { act { graph.apps.freeze(app.pkg, !app.frozen) } }
+                                    if (app.system && !needed) SmallButton("Uninstall") { removing = app }
                                 }
                                 SmallButton("Never clean") { scope.launch { graph.store.update { it.copy(never = it.never + "pkg:${app.pkg}") }; open = null } }
                             }
@@ -146,10 +161,10 @@ fun AppsScreen(graph: Graph, nav: Nav, visits: Int) {
     removing?.let { app ->
         AlertDialog(
             { removing = null },
-            confirmButton = { TextButton({ removing = null; scope.launch { graph.apps.removeForUser(app.pkg); turn++ } }) { Text("Remove") } },
+            confirmButton = { TextButton({ removing = null; act { graph.apps.removeForUser(app.pkg) } }) { Text("Uninstall") } },
             dismissButton = { TextButton({ removing = null }) { Text("Cancel") } },
-            title = { Text("Remove ${app.label}?") },
-            text = { Text("This app came with your phone. Removing it deletes its data, and other parts of the phone may need it. Freezing is safer and easy to undo.") },
+            title = { Text("Uninstall ${app.label}?") },
+            text = { Text("This app came with your phone. Its data is deleted, and other parts of the phone may need it. You can bring the app back from this list, but not its data. Freezing keeps the data.") },
         )
     }
 }

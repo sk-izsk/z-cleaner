@@ -4,7 +4,7 @@ import android.os.ParcelFileDescriptor
 import java.util.concurrent.TimeUnit
 import kotlin.system.exitProcess
 
-/** Lives in Shizuku's process with ADB rights. Only z-cleaner can bind to it. */
+/** Lives in Shizuku's process with ADB rights. Only z-helm can bind to it. */
 class ShellService : IShell.Stub() {
     override fun destroy() = exitProcess(0)
 

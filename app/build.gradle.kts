@@ -18,9 +18,9 @@ android {
         applicationId = "com.zsk.zcleaner"
         minSdk = 26
         targetSdk = 37
-        versionCode = 6
-        versionName = "1.3.1"
-        manifestPlaceholders["appLabel"] = "z-cleaner"
+        versionCode = 7
+        versionName = "2.0.0"
+        manifestPlaceholders["appLabel"] = "z-helm"
     }
     signingConfigs {
         getByName("debug") {
@@ -41,7 +41,7 @@ android {
         debug {
             applicationIdSuffix = ".debug"
             versionNameSuffix = "-debug"
-            manifestPlaceholders["appLabel"] = "z-cleaner Debug"
+            manifestPlaceholders["appLabel"] = "z-helm Debug"
         }
         release {
             isMinifyEnabled = true
@@ -59,6 +59,7 @@ android {
         aidl = true
         buildConfig = true
     }
+    packaging { resources.excludes += "META-INF/{LICENSE.md,NOTICE.md,LICENSE-notice.md,versions/9/OSGI-INF/MANIFEST.MF}" }
     testOptions {
         unitTests.isReturnDefaultValues = true
         unitTests.isIncludeAndroidResources = true
@@ -95,6 +96,8 @@ dependencies {
     implementation("androidx.work:work-runtime-ktx:2.12.0")
     implementation("androidx.media3:media3-transformer:1.11.2")
     implementation("androidx.media3:media3-effect:1.11.2")
+    implementation("com.flyfishxu:kadb-android:2.2.0")
+    implementation("com.squareup.okio:okio:3.18.2")
     implementation("dev.rikka.shizuku:api:13.1.5")
     implementation("dev.rikka.shizuku:provider:13.1.5")
     testImplementation("junit:junit:4.13.2")

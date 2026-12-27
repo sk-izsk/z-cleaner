@@ -1,4 +1,4 @@
-# z-cleaner plan
+# z-helm plan
 
 Status: built. What is tested and what is not is listed at the end.
 
@@ -58,7 +58,7 @@ Every kind of clutter opens the same way, as deep as Android lets us see:
 - **Never clean this** on any app, folder or file. It is remembered for every scan, widget and schedule, and can be undone in Settings.
 - Choices are optional. Pressing Clean without opening anything removes only the safe group.
 
-Limit: an app's private cache cannot be opened without root. Auto-tap can still clear it app by app. Android's trim over ADB hits all apps at once, so it runs only when no app is unticked or set to never clean; otherwise z-cleaner uses auto-tap or leaves the private part alone and says so.
+Limit: an app's private cache cannot be opened without root. Auto-tap can still clear it app by app. Android's trim over ADB hits all apps at once, so it runs only when no app is unticked or set to never clean; otherwise z-helm uses auto-tap or leaves the private part alone and says so.
 
 ## Design
 
@@ -91,7 +91,7 @@ What we take:
 - The way it checks that a cache trim really worked
 - The auto-tap steps for each phone brand, starting with your phone's brand
 
-Rules we must follow: z-cleaner's source stays public under GPL-3.0, copied files keep a note of origin and what changed, and Settings and README credit SD Maid SE and d4rken. Its icons, mascot, animations, documentation, store texts and translations are not covered by the licence, so we take none of them.
+Rules we must follow: z-helm's source stays public under GPL-3.0, copied files keep a note of origin and what changed, and Settings and README credit SD Maid SE and d4rken. Its icons, mascot, animations, documentation, store texts and translations are not covered by the licence, so we take none of them.
 
 ## How it is built
 
@@ -116,7 +116,7 @@ com.zsk.zcleaner
 - Delete only paths a scan returned, and check each again right before deleting
 - Never follow links out of a folder. Never touch a storage root, `DCIM` itself or another app's non-cache data
 - Personal files go to the bin. Only caches, logs and leftovers are deleted at once
-- Never close the keyboard, launcher, phone, playing media or z-cleaner itself
+- Never close the keyboard, launcher, phone, playing media or z-helm itself
 - At least one photo in every duplicate group always stays
 - Commands for ADB and root get paths as separate arguments, never pasted into a command line
 

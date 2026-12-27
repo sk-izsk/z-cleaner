@@ -33,6 +33,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -119,7 +120,7 @@ fun rememberAskFiles(graph: Graph): () -> Unit {
 fun NeedsFiles(graph: Graph, nav: Nav, title: String, visits: Int, content: @Composable () -> Unit) {
     val allow = rememberAskFiles(graph)
     if (remember(visits) { graph.hasFiles }) content()
-    else Page(title, nav::back) { Blank("Allow file access first", "z-cleaner has no internet permission, so nothing it reads can leave your phone.", "Allow", allow) }
+    else Page(title, nav::back) { Blank("Allow file access first", "z-helm sends nothing to the internet. What it reads stays on your phone.", "Allow", allow) }
 }
 
 fun askUsage(context: Context) {
@@ -158,10 +159,12 @@ fun HomeScreen(graph: Graph, nav: Nav, settings: Settings, visits: Int) {
     val home = phase == Phase.Home
     BackHandler(home && tab != 0) { nav.tab.intValue = 0 }
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-        Box(Modifier.weight(1f)) {
+        // The tabs stand on the navigation bar, so what is above them must not leave room for it again.
+        Box(Modifier.weight(1f).then(if (home) Modifier.consumeWindowInsets(WindowInsets.navigationBars) else Modifier)) {
             when (if (home) tab else 0) {
                 1 -> AppsScreen(graph, nav, visits)
                 2 -> StorageScreen(graph, nav)
+                3 -> DevicesScreen(graph, nav, settings)
                 else -> CleanScreen(graph, nav, settings, phase, visits)
             }
         }
@@ -169,19 +172,19 @@ fun HomeScreen(graph: Graph, nav: Nav, settings: Settings, visits: Int) {
             Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer)
                 .padding(WindowInsets.navigationBars.asPaddingValues()).padding(vertical = 8.dp), Arrangement.SpaceEvenly,
         ) {
-            listOf("Clean" to Icons.spark, "Apps" to Icons.apps, "Storage" to Icons.storage).forEachIndexed { i, (name, icon) ->
-                TabButton(name, icon, i == tab) { nav.tab.intValue = i }
+            listOf("Clean" to Icons.spark, "Apps" to Icons.apps, "Storage" to Icons.storage, "Devices" to Icons.tv).forEachIndexed { i, (name, icon) ->
+                TabButton(name, icon, i == tab, Modifier.weight(1f)) { nav.tab.intValue = i }
             }
         }
     }
 }
 
 @Composable
-private fun TabButton(name: String, icon: ImageVector, on: Boolean, onClick: () -> Unit) {
+private fun TabButton(name: String, icon: ImageVector, on: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val c = MaterialTheme.colorScheme
     val width by animateDpAsState(if (on) 64.dp else 32.dp, MaterialTheme.motionScheme.fastSpatialSpec(), label = "tab")
     Column(
-        Modifier.width(96.dp).clip(RoundedCornerShape(20.dp)).selectable(on, role = Role.Tab, onClick = onClick).padding(vertical = 6.dp),
+        modifier.clip(RoundedCornerShape(20.dp)).selectable(on, role = Role.Tab, onClick = onClick).padding(vertical = 6.dp),
         Arrangement.spacedBy(4.dp), Alignment.CenterHorizontally,
     ) {
         Box(Modifier.width(width.coerceAtLeast(0.dp)).height(32.dp).background(if (on) c.primaryContainer else c.surfaceContainer, RoundedCornerShape(16.dp)), Alignment.Center) {
@@ -224,7 +227,7 @@ private fun CleanScreen(graph: Graph, nav: Nav, settings: Settings, phase: Phase
             full -> maxHeight
             wide -> bodyHeight
             phase == Phase.Found -> 200.dp
-            else -> (bodyHeight - 372.dp).coerceIn(190.dp, 340.dp)
+            else -> (bodyHeight - 472.dp).coerceIn(190.dp, 340.dp)
         }
         val cardWidth = if (full) maxWidth else if (wide) maxWidth / 2 - 24.dp else maxWidth - 32.dp
         val move = MaterialTheme.motionScheme.slowSpatialSpec<Dp>()
@@ -237,7 +240,7 @@ private fun CleanScreen(graph: Graph, nav: Nav, settings: Settings, phase: Phase
         val blob by animateColorAsState(if (done) c.onTertiary else c.primary, spring(stiffness = 120f), label = "blob")
 
         if (!full) Row(Modifier.fillMaxWidth().padding(top = top + 12.dp, start = 24.dp, end = 16.dp).height(48.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(if (phase == Phase.Found) "Found" else "z-cleaner", Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.headlineSmall, color = c.onBackground)
+            Text(if (phase == Phase.Found) "Found" else "z-helm", Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.headlineSmall, color = c.onBackground)
             RoundButton(Icons.settings, "Settings") { nav.go(Screen.Settings) }
         }
         Box(Modifier.offset(x, y).size(w.coerceAtLeast(0.dp), h.coerceAtLeast(0.dp)).background(card, RoundedCornerShape(corner.coerceAtLeast(0.dp))))
@@ -346,8 +349,9 @@ private fun HomeTools(graph: Graph, nav: Nav, scan: Scan?, visits: Int, modifier
                 }
             }
         }
+        TypeTiles(remember(scan) { scan?.types }) { if (hasFiles) nav.go(Screen.Files(it)) else allow() }
         when {
-            !hasFiles -> InfoRow("Why file access", "z-cleaner has no internet permission, so nothing it reads can leave your phone.", Icons.lock)
+            !hasFiles -> InfoRow("Why file access", "z-helm sends nothing to the internet. What it reads stays on your phone.", Icons.lock)
             !hasUsage -> InfoRow("See app sizes", "Allow usage access to measure caches", Icons.apps, onClick = { askUsage(context) }) { Icon(Icons.next, null, Modifier.size(20.dp)) }
             else -> InfoRow(
                 "Clean deeper",

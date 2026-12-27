@@ -22,13 +22,14 @@ class Scan(
 ) {
     fun group(kind: Kind) = groups.first { it.kind == kind }
     val large by lazy { large(index) }
+    val types by lazy { byType(index.files) }
     val breakdown by lazy { breakdown(index, chats) }
 }
 
 class Scanner(private val app: Application, private val graph: Graph) {
     private fun asset(name: String) = app.assets.open("sdmaid/$name.json").bufferedReader().use { it.readText() }
-    private val rules by lazy { CacheRule.files.flatMap { (file, label) -> CacheRule.parse(label, asset(file)) } }
-    private val clutter by lazy { Clutter(asset("clutter")) }
+    val rules by lazy { CacheRule.files.flatMap { (file, label) -> CacheRule.parse(label, asset(file)) } }
+    val clutter by lazy { Clutter(asset("clutter")) }
 
     /** Every file this app may see now. ADB and root add the two folders Android hides. */
     suspend fun index(onFiles: (Int) -> Unit = {}): Index = withContext(Dispatchers.IO) {

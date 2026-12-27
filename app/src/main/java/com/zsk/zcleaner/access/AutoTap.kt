@@ -1,6 +1,6 @@
 /*
  * The idea of reading the button names from the phone's own Settings app is from SD Maid SE by d4rken (GPL-3.0),
- * https://github.com/d4rken-org/sdmaid-se at 066df15. Written for z-cleaner in December 2026.
+ * https://github.com/d4rken-org/sdmaid-se at 066df15. Written for z-helm in December 2026.
  */
 package com.zsk.zcleaner.access
 

@@ -75,7 +75,7 @@ fun GrewScreen(graph: Graph, nav: Nav, visits: Int) {
                 Column(Modifier.fillMaxWidth().padding(bottom = 6.dp).background(c.primaryContainer, RoundedCornerShape(36.dp)).padding(20.dp)) {
                     Text(if (change == null) "Measured today" else signed(change.total), color = c.onPrimaryContainer, style = MaterialTheme.typography.displaySmall)
                     Text(
-                        if (change == null) "Come back tomorrow to see what changed. z-cleaner measures once a day by itself." else "of used space since ${since(change.since)}",
+                        if (change == null) "Come back tomorrow to see what changed. z-helm measures once a day by itself." else "of used space since ${since(change.since)}",
                         color = c.onPrimaryContainer, style = MaterialTheme.typography.titleMedium,
                     )
                 }

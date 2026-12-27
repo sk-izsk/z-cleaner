@@ -9,6 +9,13 @@
     <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" tools:ignore="ProtectedPermissions" />
     <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Only for phones and TVs someone connects under Devices. Link.isNear refuses anything outside the own network. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
+    <!-- Only ADB can grant it. Turns wireless debugging on again after a restart, once someone connected this phone itself. -->
+    <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS" tools:ignore="ProtectedPermissions" />
+    <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROCESSING" />
 
@@ -57,6 +64,7 @@
             android:foregroundServiceType="dataSync|mediaProcessing"
             tools:node="merge" />
         <receiver android:name=".widget.CleanReceiver" android:exported="false" />
+        <receiver android:name=".widget.CodeReceiver" android:exported="false" />
 
         <service
             android:name=".access.AutoTap"

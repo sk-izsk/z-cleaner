@@ -70,6 +70,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
+import com.zsk.zcleaner.remote.Spot
 import com.zsk.zcleaner.scan.FileEntry
 import com.zsk.zcleaner.scan.Kind
 import com.zsk.zcleaner.scan.Type
@@ -120,6 +121,18 @@ object Icons {
     val root = stroke("M9 4 7 20M17 4l-2 16M4 9h16M3.500 15h16")
     val phone = stroke("M8 3h8a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1ZM11 18h2")
     val palette = stroke("M12 3a9 9 0 1 0 0 18c1.500 0 2-1 1.500-2.200-.6-1.500.3-2.800 2-2.800H18a3 3 0 0 0 3-3c0-5.500-4-10-9-10ZM8 12h.01M10 8h.01M15 8h.01")
+    val power = stroke("M12 3v8M7.500 6a8 8 0 1 0 9 0")
+    val camera = stroke("M4 8h3l2-3h6l2 3h3v11H4ZM12 10a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z")
+    val keyboard = stroke("M3 7h18v10H3ZM7 10h.01M11 10h.01M15 10h.01M8 14h8")
+    val home = stroke("M4 11l8-7 8 7v9h-6v-5h-4v5H4Z")
+    val menu = stroke("M5 7h14M5 12h14M5 17h14")
+    val play = stroke("M5 6l8 6-8 6ZM16 6v12M20 6v12")
+    val previous = stroke("M18 6l-9 6 9 6ZM6 6v12")
+    val skip = stroke("M6 6l9 6-9 6ZM18 6v12")
+    val mute = stroke("M4 10v4h4l5 4V6L8 10ZM16 10l5 5M21 10l-5 5")
+    val quieter = stroke("M4 10v4h4l5 4V6L8 10ZM16 12h5")
+    val louder = stroke("M4 10v4h4l5 4V6L8 10ZM16 12h5M18.500 9.500v5")
+    val tv = stroke("M4 5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1ZM8 21h8")
     val folder = stroke("M4 6h5l2 2h9v11H4Z")
     val swipe = stroke("M8 5h8v14H8ZM4 8v8M20 8v8")
     val shrink = stroke("M4 9h5V4M20 9h-5V4M4 15h5v5M20 15h-5v5")
@@ -301,24 +314,27 @@ private val thumbs = object : LruCache<String, Bitmap>(24_000_000) {
     override fun sizeOf(key: String, value: Bitmap) = value.byteCount
 }
 
+fun smallPicture(entry: FileEntry, px: Int): Bitmap? = try {
+    val photo = Type.of(entry) == Type.PHOTO
+    when {
+        Build.VERSION.SDK_INT >= 29 && photo -> ThumbnailUtils.createImageThumbnail(File(entry.path), Size(px, px), null)
+        Build.VERSION.SDK_INT >= 29 -> ThumbnailUtils.createVideoThumbnail(File(entry.path), Size(px, px), null)
+        photo -> BitmapFactory.decodeFile(entry.path, BitmapFactory.Options().apply { inSampleSize = 8 })
+        else -> @Suppress("DEPRECATION") ThumbnailUtils.createVideoThumbnail(entry.path, MediaStore.Images.Thumbnails.MINI_KIND)
+    }
+} catch (_: java.io.IOException) {
+    null
+}
+
+/** [from]: the device the file is on, when it is not this phone. */
 @Composable
-fun Thumb(entry: FileEntry, modifier: Modifier = Modifier, px: Int = 256, fit: ContentScale = ContentScale.Crop) {
+fun Thumb(entry: FileEntry, modifier: Modifier = Modifier, px: Int = 256, fit: ContentScale = ContentScale.Crop, from: Spot? = null) {
     val type = Type.of(entry)
-    val key = "${entry.path}:${entry.time}:$px"
+    val key = "${from?.device?.id}:${entry.path}:${entry.time}:$px"
     val picture by produceState(thumbs.get(key), key) {
         value = thumbs.get(key) // the old picture would stay when the file changes
-        if (value == null && (type == Type.PHOTO || type == Type.VIDEO)) value = withContext(Dispatchers.IO) {
-            try {
-                when {
-                    Build.VERSION.SDK_INT >= 29 && type == Type.PHOTO -> ThumbnailUtils.createImageThumbnail(File(entry.path), Size(px, px), null)
-                    Build.VERSION.SDK_INT >= 29 -> ThumbnailUtils.createVideoThumbnail(File(entry.path), Size(px, px), null)
-                    type == Type.PHOTO -> BitmapFactory.decodeFile(entry.path, BitmapFactory.Options().apply { inSampleSize = 8 })
-                    else -> @Suppress("DEPRECATION") ThumbnailUtils.createVideoThumbnail(entry.path, MediaStore.Images.Thumbnails.MINI_KIND)
-                }?.also { thumbs.put(key, it) }
-            } catch (_: java.io.IOException) {
-                null
-            }
-        }
+        if (value == null && (type == Type.PHOTO || type == Type.VIDEO))
+            value = (if (from != null) from.picture(entry) else withContext(Dispatchers.IO) { smallPicture(entry, px) })?.also { thumbs.put(key, it) }
     }
     Box(modifier.background(MaterialTheme.colorScheme.surfaceContainerHigh), Alignment.Center) {
         val now = picture

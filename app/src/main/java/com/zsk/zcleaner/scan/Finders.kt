@@ -185,6 +185,12 @@ fun large(index: Index): List<Node> =
     index.files.filter { it.size >= LARGE && !index.rel(it.path).startsWith("Android/", true) }
         .sortedByDescending { it.size }.map { it.node(detail = index.rel(it.path).substringBeforeLast('/', "Main storage")) }
 
+/** Pictures, videos, audio and documents people have, newest first. What apps keep for themselves and small preview copies are not theirs. */
+fun byType(files: List<FileEntry>): Map<Type, List<FileEntry>> = files
+    .filter { f -> f.name != ".nomedia" && APP_ONLY.none { it in f.path } }.sortedByDescending { it.time }.groupBy(Type::of)
+
+private val APP_ONLY = listOf("/Android/data/", "/Android/obb/", "/.thumbnails/")
+
 /** What fills shared storage, biggest first. */
 fun breakdown(index: Index, chats: List<ChatMedia>): List<Pair<String, Long>> {
     val chatPaths = chats.flatMapTo(HashSet()) { c -> c.files.map { it.entry.path } }

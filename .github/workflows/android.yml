@@ -23,8 +23,8 @@ jobs:
         run: ./scripts/build-apk.sh :app:testDebugUnitTest :app:lintDebug
       - uses: actions/upload-artifact@v4
         with:
-          name: z-cleaner-debug
+          name: z-helm-debug
           path: |
-            dist/z-cleaner-debug.apk
+            dist/z-helm-debug.apk
             app/build/reports/tests/testDebugUnitTest/
             app/build/reports/lint-results-debug.html

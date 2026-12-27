@@ -6,8 +6,10 @@ import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
+import androidx.core.app.RemoteInput
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
@@ -18,6 +20,7 @@ import androidx.work.OutOfQuotaPolicy
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
+import androidx.work.workDataOf
 import com.zsk.zcleaner.R
 import com.zsk.zcleaner.Schedule
 import com.zsk.zcleaner.graph
@@ -122,6 +125,54 @@ class CleanReceiver : BroadcastReceiver() {
     }
 }
 
+private const val PAIR = 7
+private const val PAIRING = "pairing"
+
+/**
+ * Asks for the pairing code in a notification, since Android closes its pairing box as soon as another app comes to the front.
+ * [said] is what went wrong before.
+ */
+@android.annotation.SuppressLint("MissingPermission")
+fun askCode(context: Context, said: String? = null) {
+    context.getSystemService(NotificationManager::class.java)
+        .createNotificationChannel(NotificationChannel(PAIRING, "Pairing", NotificationManager.IMPORTANCE_HIGH))
+    val reply = PendingIntent.getBroadcast(
+        context, 0, Intent(context, CodeReceiver::class.java),
+        PendingIntent.FLAG_UPDATE_CURRENT or if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0,
+    )
+    val text = said ?: "Open Wireless debugging, Pair device with pairing code. Keep that box open and type its code here."
+    NotificationManagerCompat.from(context).notify(
+        PAIR,
+        NotificationCompat.Builder(context, PAIRING).setSmallIcon(R.drawable.ic_clean).setContentTitle("Pair z-helm with this phone").setContentText(text)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+            .addAction(NotificationCompat.Action.Builder(R.drawable.ic_clean, "Type code", reply).addRemoteInput(RemoteInput.Builder("code").setLabel("6-digit code").build()).build())
+            .build(),
+    )
+}
+
+class CodeReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        val code = RemoteInput.getResultsFromIntent(intent)?.getCharSequence("code")?.filter { it.isDigit() }?.toString().orEmpty()
+        if (code.length != 6) return askCode(context, "The code has 6 digits. Try again.")
+        // Finding the box and pairing can take longer than a receiver may.
+        WorkManager.getInstance(context).enqueueUniqueWork(
+            "pair", ExistingWorkPolicy.REPLACE,
+            OneTimeWorkRequestBuilder<PairWork>().setInputData(workDataOf("code" to code)).setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST).build(),
+        )
+    }
+}
+
+class PairWork(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
+    override suspend fun doWork(): Result {
+        val wrong = applicationContext.graph.access.pair(inputData.getString("code").orEmpty())
+        if (wrong != null) askCode(applicationContext, wrong)
+        else notify(applicationContext, "This phone is connected", "You can close the settings now.", "access", PAIR)
+        return Result.success()
+    }
+
+    override suspend fun getForegroundInfo() = ForegroundInfo(2, note(applicationContext, "Pairing", null))
+}
+
 class Scheduled(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
         val graph = applicationContext.graph
@@ -133,7 +184,7 @@ class Scheduled(context: Context, params: WorkerParameters) : CoroutineWorker(co
         } else {
             graph.session.quickLook()
             val safe = graph.store.settings.first().safeBytes
-            if (safe >= 100_000_000) notify(applicationContext, "${bytes(safe)} can go", "Open z-cleaner to look through it.")
+            if (safe >= 100_000_000) notify(applicationContext, "${bytes(safe)} can go", "Open z-helm to look through it.")
         }
         return Result.success()
     }
